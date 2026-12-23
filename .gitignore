@@ -1,0 +1,17 @@
+node_modules/
+/dist/
+/build/
+/fixtures/
+*.stagecue
+*.log
+*.tmp
+*.zip
+.env
+.env.*
+*.p12
+*.pfx
+*.key
+*.pem
+.DS_Store
+Thumbs.db
+__pycache__/
