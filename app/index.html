@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="color-scheme" content="dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; media-src 'self' blob:"><title>StageCue 2.2  ·  剧场播控</title><link rel="stylesheet" href="./style.css"><link rel="stylesheet" href="./adaptive.css"><link rel="stylesheet" href="./ingest.css"></head>
+<body><div id="desk" data-mode="show" class="welcome">
+<section id="lobby">
+ <div class="homeInner">
+  <div class="homeTop flex"><div id="homeBrand" class="brand flex"></div><span class="edition">2.2</span><span class="space"></span><button id="homeReturn" hidden>返回当前工程 <i data-i="arrow"></i></button></div>
+  <section class="intro">
+   <div class="introLeft">
+    <h1>工程目录</h1>
+    <p>新建一场演出，或继续上次的编排。</p>
+    <div class="homeActions flex">
+     <button id="homeNew"><i data-i="add"></i>新建工程</button>
+     <button id="homeOpen"><i data-i="folder"></i>打开工程</button>
+    </div>
+   </div>
+   <button id="homeSample">
+    <span class="sampleFlag">内置示例</span>
+    <span class="sampleBottom"><span><strong>伯利恒之夜</strong><small>6 幕　·　01:00</small></span><span class="space"></span><span class="startSample"><i data-i="play"></i> 打开示例</span></span>
+   </button>
+  </section>
+  <div class="homeLine flex"><h2>最近工程</h2><span class="space"></span><small id="projectCount"></small></div>
+  <section id="recentList"></section>
+  <div class="rootRow flex"><i data-i="folder"></i><span>新工程存放位置</span><span id="rootPath"></span><span class="space"></span><button id="changeRoot">更改目录</button></div>
+ </div>
+</section>
+
+<header>
+ <div class="flex hleft">
+ <div class="flex brand"><svg viewBox="0 0 36 36" width="35" height="35"><path fill="#55EAC0" d="M2 6q0-3 3-2l19 10v8L5 32q-3 1-3-2V22l9-4-9-5Z"/><path d="M22 5l11 6v14l-11 6v-5l7-4v-8l-7-4z" fill="#a2fae1"/></svg>StageCue</div>
+ <em></em><button id="filemenu"><i data-i="folder"></i>演出文件 ▾</button><button id="import"><i data-i="add"></i>导入素材</button><button id="save" title="保存演出"><i data-i="save"></i></button><button id="projectName" title="修改演出名称">正在载入</button></div>
+ <div class="modes"><button data-mode="edit" id="modeEdit"><i data-i="tune"></i>编辑</button><button data-mode="show" id="modeShow"><i data-i="broadcast"></i>演出</button></div>
+ <div class="flex hright"><label id="display"><i data-i="monitor"></i><select id="devices" title="目标扩展屏"></select></label><button id="power" title="开启或撤下投影">投影<span class="switch"></span></button><em></em><button id="arrange" title="调整面板位置与大小"><i data-i="layout"></i><span>布局</span></button><button id="soundboard" title="临时音效与音量"><i data-i="tune"></i></button><button id="help" title="快捷键与操作说明"><i data-i="help"></i></button></div>
+</header>
+<div id="layoutBar" hidden><span>拖动面板边缘吸附，拖到中央交换位置。拖分界线调大小。</span><span class="space"></span><button id="restoreLayout">恢复默认</button><button id="cancelLayout">取消</button><button id="finishLayout">完成</button></div>
+<div id="workspace">
+  <aside class="panel layout" id="cues"><div class="bar"><i data-i="list"></i><h2 id="listTitle">演出顺序</h2><span id="total">06</span><span class="space"></span><div id="lock"></div></div><div id="scenes"></div></aside>
+  <section id="onAir">
+    <div id="monitorRow">
+      <article class="monitor panel" id="program"></article><article id="preview" class="monitor panel"></article>
+    </div>
+    <section id="prompt" class="panel"><div class="say"><div id="role"></div><div id="line"></div><div id="what"></div></div><button id="go"></button></section>
+  </section>
+  <section id="studio">
+   <article class="panel" id="playerBox">
+     <div class="bar"><i data-i="video"></i><h2>片段预览</h2><span id="audition"></span><span class="space"></span><small id="size"></small><em></em><small id="fps"></small></div>
+     <div id="frame"></div><div class="playerControls flex"><span id="locator"></span><div class="flex"><button id="stepBack" title="前一帧"><i data-i="prev"></i></button><button id="playTest" title="预览片段  空格"></button><button id="stepForward" title="后一帧"><i data-i="next"></i></button></div><button id="listen" title="静音或恢复"><i data-i="volume"></i></button></div>
+   </article>
+   <aside id="inspector" class="panel">
+    <div class="bar"><i data-i="tune"></i><h2>场次设置</h2><span class="space"></span><span id="editNumber"></span></div>
+    <div id="settings">
+     <label>场次名称<input id="name" maxlength="36" autocomplete="off"></label>
+     <div class="times">
+       <label><span><i data-i="flag"></i>入点<span class="right">GO</span></span><input id="inPoint" spellcheck="false" inputmode="decimal"></label>
+       <label><span><i data-i="hold"></i>停点<span class="right">HOLD</span></span><input id="outPoint" spellcheck="false" inputmode="decimal"></label>
+     </div>
+     <div class="flex sync"><i data-i="link"></i>音画同步<span class="space"></span><span id="duration"></span></div>
+     <label>音频结束后<select id="end"><option value="hold">保留尾帧，等待 GO</option><option value="auto">自动播放下一幕</option><option value="black">切至黑场，等待 GO</option></select></label>
+     <div class="flex who"><label>触发角色<input id="actor" maxlength="16"></label><label>切换时机<select id="trigger"><option>台词结束</option><option>台词开始</option><option>动作完成</option></select></label></div>
+     <label>触发台词或动作<textarea id="dialogue" maxlength="100" spellcheck="false"></textarea></label>
+     <div class="flex editfoot"><button id="restore">还原本幕</button><button id="apply"><i data-i="check"></i>应用修改</button></div>
+    </div>
+   </aside>
+  </section>
+  <section id="timeline" class="panel">
+    <div class="bar"><i data-i="tracks"></i><h2>素材时间线</h2><em></em><span class="flex" id="bound"><i data-i="link"></i>音画联动</span>
+     <div class="editTools flex"><button id="cut"><i data-i="split"></i>分幕</button><button id="merge">合并</button><button id="insert">新增</button><button id="remove">移除</button><button id="undo" title="撤销场次编辑"><i data-i="undo"></i></button><button id="markin"><i data-i="flag"></i>设为入点 <kbd>I</kbd></button><button id="markout"><i data-i="hold"></i>设为停点 <kbd>O</kbd></button></div>
+     <span class="space"></span><div id="zoom" class="flex"><button id="less"><i data-i="minus"></i></button><button id="zoomReset">1×</button><button id="more"><i data-i="add"></i></button></div><div class="legend flex"><b></b>入点<b></b>停点</div><em></em><span id="tc"></span><span class="mono totalTime">/  00:01:00:00</span>
+    </div>
+    <div id="tlbody"><div class="trhead"><span id="unit">时间码</span><div><i data-i="video"></i>画面 <small>V1</small></div><div><i data-i="sound"></i>音频 <small>A1</small></div></div>
+     <div id="scroll"><div id="lane"><div id="ruler"></div><div id="parts"></div><div id="needle"></div></div></div>
+    </div>
+  </section>
+  <footer id="transport" class="panel flex">
+    <span id="fxTitle" class="flex"><i data-i="pad"></i>临时音效</span>
+    <div class="fx flex" id="fx"></div><span class="space"></span>
+    <div id="buttons" class="flex"><button id="replay"><i data-i="reset"></i>重播本幕</button><button id="pauseMain"></button><button id="stopAll"><i data-i="stop"></i>停止</button>
+    <em></em><button id="mute"><i data-i="volume"></i>静音</button><button id="black"><i data-i="black"></i>黑场 <kbd>B</kbd></button></div>
+  </footer>
+</div>
+<div id="veil" hidden><section id="tips" class="panel"></section></div><div id="toast" hidden></div>
+</div>
+<script type="module" src="./desk.mjs"></script></body></html>

@@ -1,0 +1,3 @@
+a3757a4439b82fca62e792f2dedf8b9d7c9f879c2d15216e9bafeeca31df241f  StageCue-2.2-Windows-x64.zip
+3d414000746ee8e53158aac8c54df894a7e1d06b28e06835dbbf17b9bdcb11f3  StageCue-2.2-macOS-AppleSilicon.zip
+0b2aafe0cbffa85ec95492eb88d6c31a2d4afdcd44149244d5de3eb60e00d08f  StageCue-2.2-macOS-Intel.zip
