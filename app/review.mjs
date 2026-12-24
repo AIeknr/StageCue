@@ -1,3 +1,5 @@
+import {lockTime} from './time-lock.mjs';
+import {markerDialog} from './marker.mjs';
 import {Deck,still,thumbnail,paint} from './media.mjs';
 import {validate,tc,fmt,short,peaks,seconds} from './model.mjs';
 import {mergeList,splitList} from './assembly.mjs';
@@ -11,13 +13,14 @@ export const reviewHTML=`<div id="reviewPanel" hidden>
   <div class="screening">
    <div class="previewBox"><canvas id="cutCanvas"></canvas><span id="position"></span></div>
    <div class="scrub"><canvas id="cutWave"></canvas><input type="range" id="cutRange" min="0" step="any" value="0"></div>
-   <div class="scrubBtns"><button id="framePrev" title="前一帧">−1 帧</button><button id="cutPlay">▶ 预览</button><button id="frameNext" title="后一帧">+1 帧</button><span class="space"></span><button id="cutCheck" title="播放本幕入点前后各一秒，第一幕预览尾部">试听切点</button></div>
-   <div class="cutFields"><label>幕名<input id="cutTitle" maxlength="40"></label><label>入点<input id="cutIn"></label><label>停点<input id="cutOut"></label></div>
+   <div class="scrubBtns"><button id="framePrev" title="前一帧">−1 帧</button><button id="cutPlay">▶ 预览</button><button id="frameNext" title="后一帧">+1 帧</button><span class="space"></span><button id="reviewMark" title="在此添加场次标记 · M">打标 M</button><button id="cutCheck" title="播放本幕入点前后各一秒，第一幕预览尾部">试听切点</button></div>
+   <div class="cutFields"><label>幕名<input id="cutTitle" maxlength="40"></label><label>入点 · 双击<input readonly tabindex="-1" id="cutIn"></label><label>停点 · 双击<input readonly tabindex="-1" id="cutOut"></label></div>
    <div class="scrubBtns"><button id="splitCut">从此处分幕</button><button id="omitCut">移除本幕</button><span class="space"></span><button id="commitCut">应用修改</button></div>
   </div>
  </div>
 </div>`;
-export function createReview({$,esc,tip,src,cues,db,change}){
+export function createReview({$,esc,tip,src,cues,db,change,bindMusic}){
+ for(const id of ['cutIn','cutOut'])lockTime($(id),()=>src.fps,tip);
  let list=cues.map(c=>({...c})),active=0,clock=0,deck=null,ctx=null,version=0,alive=true,history=[],queued=[],running=false,serial=0,raf;
  const checked=new Set(),cache=new Map(),wave=peaks(db),format=t=>tc(t,src.fps);
  const observer=new IntersectionObserver(entries=>{
@@ -97,7 +100,7 @@ export function createReview({$,esc,tip,src,cues,db,change}){
    $('rushList').innerHTML=list.map((c,j)=>`<div class="rush" data-i="${j}" tabindex="0">
     <input type="checkbox" aria-label="勾选第 ${j+1} 幕"><span class="order">${fmt(j+1)}</span>
     ${src.vt?'<img alt="" data-at="'+Math.min(c.b-.001,c.a+.02)+'">':'<b class="soundStub">♫</b>'}
-    <div><strong>${esc(c.name)}</strong><samp>${format(c.a)} – ${format(c.b)}</samp></div>
+    <div><strong>${esc(c.name)}${c.musicId?' ♫':''}</strong><samp>${format(c.a)} – ${format(c.b)}</samp></div>
     <samp>${short(c.b-c.a)}</samp></div>`).join('');
    $('rushList').querySelectorAll('img').forEach(el=>observer.observe(el));
    $('rUndo').disabled=!history.length;$('mergePick').disabled=true;$('mergePick').textContent='合并所选';
@@ -132,6 +135,11 @@ export function createReview({$,esc,tip,src,cues,db,change}){
  $('framePrev').onclick=()=>show(clock-1/src.fps);$('frameNext').onclick=()=>show(clock+1/src.fps);
  $('cutPlay').onclick=()=>play();$('cutCheck').onclick=()=>play(true);
  $('commitCut').onclick=commit;
+ $('reviewMark').onclick=()=>{
+   const pos=clock;stop();
+   if(!commit())return;
+   markerDialog({bindMusic,cues:list,i:active,time:pos,src,esc,tip,save:({list:next,index})=>edit(()=>next,index)});
+ };
  $('rUndo').onclick=()=>{if(!history.length)return;const back=history.pop();list=back.list;rows(back.active)};
  function merge(indices){
    if(commit())edit(()=>mergeList(list,indices),Math.min(...indices));

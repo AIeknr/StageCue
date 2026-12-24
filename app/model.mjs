@@ -59,7 +59,7 @@ export function peaks(db){
  const bins=Math.min(65000,db.length);
  const w=new Uint8Array(bins);
  for(let i=0;i<db.length;i++){
-   const j=Math.floor(i*bins/db.length);w[j]=Math.max(w[j],Math.round(100*Math.pow(Math.max(0,(db[i]-33)/67),2)));
+   const j=Math.floor(i*bins/db.length);w[j]=Math.max(w[j],db.amplitude?Math.min(100,Math.round(100*Math.sqrt(db.amplitude[i]))):Math.round(100*Math.pow(Math.max(0,(db[i]-33)/67),2)));
  }
  return Array.from(w);
 }

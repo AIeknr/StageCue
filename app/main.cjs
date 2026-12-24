@@ -2,7 +2,16 @@
 const {app,BrowserWindow,Menu,dialog,ipcMain,screen,powerSaveBlocker,globalShortcut,shell,session}=require('electron');
 const path=require('node:path'),fs=require('node:fs'),fsp=fs.promises,{randomUUID}=require('node:crypto');
 const isMac=process.platform==='darwin';
-app.setName('StageCue');
+const productName=require('./package.json').productName;
+app.setName(productName);
+// Preserve the deployed profile path on upgraded machines. Never move or overwrite an existing profile.
+if(app.isPackaged){
+ const previous=path.join(app.getPath('appData'),'StageCue');
+ if(fs.statSync(previous,{throwIfNoEntry:false})?.isDirectory()){
+   app.setPath('userData',previous);
+   app.setPath('sessionData',previous);
+ }
+}
 app.commandLine.appendSwitch('autoplay-policy','no-user-gesture-required');
 const ASSETS=path.join(__dirname.replace(/app\.asar$/,'app.asar.unpacked'),'assets'),IDLE='CommandOrControl+Alt+Shift+P';
 const types={image:['png','jpg','jpeg','jfif','bmp','gif','webp','avif'],video:['mp4','m4v','mov','webm','mkv'],audio:['wav','mp3','m4a','aac','flac','ogg','opus','aif','aiff'],marks:['csv','tsv','txt','srt']};
@@ -114,12 +123,13 @@ async function media(file,kind,internal=false){
  if(!types[kind].includes(ext))throw Error('不支持这种文件类型。');
  const st=await fsp.stat(file);
  if(!st.isFile()||!st.size)throw Error('文件为空或不可用。');
- const key=randomUUID(),info={key,name:path.basename(file),size:st.size,kind};
+ const identity=require('node:crypto').createHash('sha256').update(file).digest('hex');
+ const key=randomUUID(),info={key,name:path.basename(file),identity,size:st.size,kind};
  entries.set(key,{...info,file,internal});return info;
 }
 async function drop(key){entries.delete(key)}
 require('./ingest.cjs')({handle,main:()=>main,dialog,types,media,drop});
-async function clearFiles(){await Promise.all([...entries.keys()].map(drop))}
+async function clearFiles(){await extraction.clear();await Promise.all([...entries.keys()].map(drop))}
 async function textFile(f){
  const st=await fsp.stat(f);
  if(st.size>24*1024*1024)throw Error('清单文件超过 24 MB。');
@@ -129,18 +139,26 @@ async function textFile(f){
 function mediaRef(key,base){
  if(!key)return null;
  const entry=entries.get(key);if(!entry)throw Error('请重新链接素材。');
+ const relative=path.relative(base,entry.file).split(path.sep).join('/');
+ if(!entry.internal&&relative.startsWith('Media/'))return {name:entry.name,path:relative,relative,size:entry.size,origin:entry.origin};
  return {path:entry.internal?'@demo/'+entry.name:entry.file,name:entry.name,relative:entry.internal?'':path.relative(base,entry.file),size:entry.size};
 }
-async function resolveRef(f,kind,base){
+async function resolveRef(f,kind,base,optional=false){
  if(!f)return null;
  if(!f.name||typeof f.path!=='string')throw Error('素材引用不完整。');
  if(f.path==='@demo/Christmas.mp4'||f.path==='@demo/Christmas.wav')return media(path.join(ASSETS,path.basename(f.path)),kind,true);
- const files=[f.path,typeof f.relative==='string'&&f.relative?path.resolve(base,f.relative):null,path.join(base,path.basename(f.name))];
+ const relative=typeof f.relative==='string'&&f.relative?path.resolve(base,f.relative.replaceAll('\\','/')):null;
+ const files=f.path===f.relative?[relative]:[f.path,relative,path.join(base,path.basename(f.name))];
  for(const file of files){
    if(!file||!path.isAbsolute(file)||file.startsWith('\\\\'))continue;
    const st=await fsp.stat(file).catch(()=>null);
-   if(st?.isFile()&&st.size===f.size)return media(file,kind);
+   if(st?.isFile()&&st.size===f.size){const item=await media(file,kind);item.name=path.basename(f.name);const row=entries.get(item.key);row.name=item.name;
+     if(typeof f.origin==='string'&&path.isAbsolute(f.origin)&&path.basename(f.origin)===item.name&&!f.origin.startsWith('\\\\')){
+       row.origin=f.origin;row.restored=true;
+     }
+     return item}
  }
+ if(optional)return null;
  const replacement=await choose(kind,'请重新链接 '+path.basename(f.name));
  if(!replacement)throw Error('已取消重新链接。当前演出不变。');
  return media(replacement,kind);
@@ -177,56 +195,143 @@ handle('markfile',async()=>{
 handle('effect',async()=>{
  const f=await choose('audio','更换临时音效');if(!f)return null;
  const info=await media(f,'audio');
- if(info.size>24*1024*1024){await drop(info.key);throw Error('临时音效请使用 24 MB 以内的短音频。')}
  return info;
 });
 const catalog=require('./catalog.cjs')(handle,()=>main,write);
+const storage=require('./storage.cjs');
+const extraction=storage.extraction({entries,catalog,handle,media});
+handle('adopt',async(keys,token)=>{
+ const file=catalog.lookup(token);
+ if(!file)throw Error('请先保存工程。');
+ return storage.adopt(entries,keys,file,p=>emit('copying',p));
+});
+const stamps=new Map();
+async function stamp(file){const st=await fsp.stat(file,{bigint:true});return [st.ino,st.mtimeNs,st.size].join('/')}
 handle('open',async recent=>{
  const file=await catalog.select(recent);
  if(!file)return null;
- const base=path.dirname(file),doc=JSON.parse(await textFile(file));
+ const base=path.dirname(file),before=await stamp(file),doc=JSON.parse(await textFile(file));
  if(doc.version===2&&doc.empty&&!doc.media?.video)return {name:doc.name,empty:true,project:await catalog.remember(file,doc.name)};
- if(doc.version!==2||!(doc.media?.video||doc.media?.audio||doc.media?.parts?.length)||!Array.isArray(doc.scenes))throw Error('请选择 StageCue 2 演出文件。旧版独立音画提示需重新导入原片。');
- const picked=[];
- const link=async(ref,kind)=>{const info=await resolveRef(ref,kind,base);if(info)picked.push(info.key);return info};
+ if(doc.version!==2||!(doc.media?.video||doc.media?.audio||doc.media?.parts?.length)||!Array.isArray(doc.scenes))throw Error('请选择 .stagecue 演出文件。旧版独立音画提示需重新导入原片。');
+ const picked=[],cache=new Map();
+ const link=async(ref,kind,optional=false)=>{
+  if(!ref)return null;
+  const token=JSON.stringify([ref.path,kind,ref.size]);
+  if(cache.has(token))return cache.get(token);
+  const info=await resolveRef(ref,kind,base,optional);if(info){picked.push(info.key);cache.set(token,info)}return info;
+ };
  try{
    const video=await link(doc.media.video,'video'),audio=await link(doc.media.audio,'audio'),effects=[],parts=[];
    if(doc.media.parts){
      if(!Array.isArray(doc.media.parts)||doc.media.parts.length>4000)throw Error('工程素材列表无效。');
-     const cache=new Map();
-     async function reuse(ref,kind){
-       if(!ref)return null;
-       const token=JSON.stringify([ref.path,kind,ref.size]);
-       if(!cache.has(token))cache.set(token,await link(ref,kind));
-       return cache.get(token);
-     }
+     const reuse=link;
      for(const row of doc.media.parts){
        if(!row||(!row.visual&&!row.audio)||!Number.isFinite(row.duration)||row.duration<=0)throw Error('工程片段信息不完整。');
-       parts.push({visual:await reuse(row.visual,row.kind==='image'?'image':'video'),audio:await reuse(row.audio,'audio'),duration:row.duration,mute:!!row.mute});
+       parts.push({visual:await reuse(row.visual,row.kind==='image'?'image':'video'),audio:await reuse(row.audio,'audio'),duration:row.duration,offset:row.offset||0,mute:!!row.mute});
      }
    }
    for(let i=0;i<4;i++)effects.push(await link(doc.media.effects?.[i],'audio'));
-   return {project:await catalog.remember(file,doc.name),video,audio,parts,extended:!!doc.media.extended,rate:doc.media.rate,effects,scenes:doc.scenes,name:doc.name,wave:doc.wave};
+   const playlist=doc.media.music;
+   const music={level:playlist?.level,mode:playlist?.mode,tracks:[]};
+   if(playlist?.tracks){
+     if(!Array.isArray(playlist.tracks)||playlist.tracks.length>4000)throw Error('伴奏列表格式错误。');
+     for(const item of playlist.tracks){
+       if(!item?.file)throw Error('伴奏文件引用不完整。');
+       const f=await link(item.file,'audio');
+       if(Number.isFinite(item.duration)&&item.duration>0)f.duration=item.duration;
+       music.tracks.push({...f,musicId:item.musicId});
+     }
+   }
+   const bin=[];let missing=0;
+   if(Array.isArray(doc.media.bin))for(const row of doc.media.bin.slice(0,8000)){
+      if(!row||!['image','video','audio'].includes(row.kind))continue;
+      const item=await link(row.file,row.kind,true);
+      if(item)bin.push(item);else missing++;
+   }
+   const raw=doc.media.mix||{},mix={solo:!!raw.solo,hidden:!!raw.hidden,mute:!!raw.mute,silent:raw.silent||[],tracks:[]};
+   if(!Array.isArray(raw.tracks||[])||(raw.tracks||[]).length>64)throw Error('轨道数量无效。');
+   let count=0;
+   for(const track of raw.tracks||[]){
+     if(!Array.isArray(track.clips)||(count+=track.clips.length)>8000)throw Error('轨道片段数量无效。');
+     const clips=[];
+     for(const c of track.clips){
+       if(!['image','video','audio'].includes(c.kind)||!c.file)throw Error('轨道文件无效。');
+       const file=await link(c.file,c.kind);
+       if(Number.isFinite(c.sourceDuration)&&c.sourceDuration>0)file.duration=c.sourceDuration;
+       clips.push({file,a:c.a,duration:c.duration,offset:c.offset,mute:!!c.mute});
+     }
+     mix.tracks.push({kind:track.kind,solo:!!track.solo,hidden:!!track.hidden,mute:!!track.mute,clips});
+   }
+   const project=await catalog.remember(file,doc.name);
+   stamps.set(project.token,before);
+   project.canCheck=fs.existsSync(path.join(base,'SHA256SUMS.txt'))&&fs.existsSync(path.join(base,'Media'));
+   return {project,video,audio,parts,bin,missing,music,mix,fxPrefs:doc.media.fxPrefs,extended:!!doc.media.extended,rate:doc.media.rate,effects,scenes:doc.scenes,name:doc.name,wave:doc.wave};
  }catch(e){await Promise.all(picked.map(drop));throw e}
 });
 handle('save',async doc=>{
  const file=await catalog.destination(doc.token,safeName(doc.name));
  if(!file)return false;
  if(doc.initial&&!JSON.parse(await textFile(file)).empty)throw Error('原工程已发生变化。');
- const base=path.dirname(file);
- const data={version:2,name:doc.name,media:{video:mediaRef(doc.video,base),audio:mediaRef(doc.audio,base),effects:doc.effects.map(key=>mediaRef(key,base))},scenes:doc.scenes,wave:doc.wave};
+ const check=async()=>{
+   if(doc.token&&stamps.has(doc.token)&&stamps.get(doc.token)!==await stamp(file))throw Error('磁盘上的工程已被修改，请保存演出副本。');
+ };
+ await check();
+ let updated=[];
+ if(!doc.token){
+   const keys=new Set();formatProject(doc,key=>{if(key)keys.add(key);return null});
+   updated=await storage.adopt(entries,[...keys],file,p=>emit('copying',p));
+ }
+ const data=formatProject(doc,key=>mediaRef(key,path.dirname(file)));
+ await check();
+ await write(file,JSON.stringify(data));
+ const project=doc.auto&&doc.token?{file,token:doc.token}:await catalog.remember(file,doc.name);
+ stamps.set(project.token,await stamp(file));
+ project.updated=updated;
+ project.canCheck=fs.existsSync(path.join(path.dirname(file),'SHA256SUMS.txt'))&&fs.existsSync(path.join(path.dirname(file),'Media'));
+ return project;
+});
+function formatProject(doc,ref){
+ const data={version:2,editor:'2.6.0',name:doc.name,media:{video:ref(doc.video),audio:ref(doc.audio),effects:doc.effects.map(ref),fxPrefs:doc.fxPrefs},scenes:doc.scenes,wave:doc.wave};
+ if(doc.mix)data.media.mix={hidden:!!doc.mix.hidden,solo:!!doc.mix.solo,mute:!!doc.mix.mute,silent:doc.mix.silent,tracks:doc.mix.tracks.map(t=>({
+   kind:t.kind,solo:!!t.solo,hidden:t.hidden,mute:t.mute,clips:t.clips.map(c=>({a:c.a,duration:c.duration,offset:c.offset,mute:c.mute,sourceDuration:c.sourceDuration,kind:entries.get(c.key)?.kind,file:ref(c.key)}))
+ }))};
  data.media.extended=!!doc.extended;
+ if(doc.music)data.media.music={level:doc.music.level,mode:doc.music.mode,tracks:doc.music.tracks.map(t=>({file:ref(t.key),duration:t.duration,musicId:t.musicId}))};
  if(doc.parts?.length){
-   data.media.parts=doc.parts.map(p=>({kind:p.visual?entries.get(p.visual)?.kind:null,visual:mediaRef(p.visual,base),audio:mediaRef(p.audio,base),duration:p.duration,mute:!!p.mute}));
+   data.media.parts=doc.parts.map(p=>({kind:p.visual?entries.get(p.visual)?.kind:null,visual:ref(p.visual),audio:ref(p.audio),duration:p.duration,offset:p.offset||0,mute:p.mute}));
    data.media.rate=doc.rate;
  }
- await write(file,JSON.stringify(data));return catalog.remember(file,doc.name);
+ data.media.bin=(doc.bin||[]).map(key=>({kind:entries.get(key)?.kind,file:ref(key)}));
+ return data;
+}
+let exporting=null,latestFolder='';
+handle('travel',async doc=>{
+ if(exporting)throw Error('已有工程正在打包。');
+ const controller=exporting=new AbortController();
+ try{
+   const result=await dialog.showOpenDialog(main,{title:'选择演出包存放位置',properties:['openDirectory','createDirectory']});
+   if(result.canceled)return null;
+   const resultFile=await require('./travel.cjs').exportFolder({parent:result.filePaths[0],doc,format:formatProject,entries,progress:p=>emit('progress',p),signal:controller.signal});
+   if(resultFile)latestFolder=resultFile.file;
+   return resultFile;
+ }finally{exporting=null}
 });
+handle('checkTravel',async token=>{
+ const file=catalog.lookup(token);
+ if(!file||exporting)throw Error('请先打开导出的演出工程。');
+ const controller=exporting=new AbortController();
+ try{
+   return await require('./travel.cjs').verifyFolder(file,p=>emit('progress',p),controller.signal);
+ }catch(e){if(controller.signal.aborted)return null;throw e}
+ finally{exporting=null}
+});
+handle('cancelTravel',()=>exporting?.abort());
+handle('revealTravel',()=>{if(latestFolder)shell.showItemInFolder(latestFolder)});
 handle('exportMarks',async(name,csv)=>{
  const r=await dialog.showSaveDialog(main,{title:'导出标记',defaultPath:safeName(name)+'.csv',filters:[{name:'场次标记',extensions:['csv']}]});
  if(r.canceled)return false;await write(r.filePath,'\ufeff'+csv);return true;
 });
-handle('title',title=>{main.setTitle('StageCue   ·   '+safeName(title))});
+handle('title',title=>{main.setTitle(productName+'   ·   '+safeName(title))});
 handle('dirty',value=>{modified=!!value;if(isMac)main.setDocumentEdited(modified)});
 handle('arm',(id,reuse)=>{
  const screen=otherScreens().find(d=>d.id===id);
@@ -241,14 +346,21 @@ handle('arm',(id,reuse)=>{
 handle('displays',list);handle('project',present);
 function menu(){
  const invoke=code=>()=>emit('menu',code);
- const file={label:'演出',submenu:[{label:'工程目录',accelerator:'CmdOrCtrl+Shift+O',click:invoke('home')},{label:'新建工程…',accelerator:'CmdOrCtrl+N',click:invoke('new')},{label:'导入素材…',accelerator:'CmdOrCtrl+I',click:invoke('import')},{label:'打开演出…',accelerator:'CmdOrCtrl+O',click:invoke('open')},{label:'保存演出…',accelerator:'CmdOrCtrl+S',click:invoke('save')},{label:'导出标记…',click:invoke('export')},{type:'separator'},{label:'切换投影',accelerator:'CmdOrCtrl+P',click:()=>showID?withdraw(true,true):emit('menu','power')},{role:'close'}]};
- const items=[file,{label:'编辑',submenu:[{role:'undo'},{role:'redo'},{type:'separator'},{role:'cut'},{role:'copy'},{role:'paste'},{role:'selectAll'}]},{label:'窗口',submenu:[{role:'minimize'},{role:'togglefullscreen'}]}];
- if(isMac)items.unshift({label:'StageCue',submenu:[{role:'about'},{role:'hide'},{role:'quit'}]});
+ const file={label:'演出',submenu:[{label:'工程目录',accelerator:'CmdOrCtrl+Shift+O',click:invoke('home')},{label:'新建工程…',accelerator:'CmdOrCtrl+N',click:invoke('new')},{label:'导入素材…',accelerator:'CmdOrCtrl+I',click:invoke('import')},{label:'打开演出…',accelerator:'CmdOrCtrl+O',click:invoke('open')},{label:'保存演出…',accelerator:'CmdOrCtrl+S',click:invoke('save')},{label:'打包演出工程…',accelerator:'CmdOrCtrl+Shift+E',click:invoke('travel')},{label:'导出标记…',click:invoke('export')},{type:'separator'},{label:'切换投影',accelerator:'CmdOrCtrl+P',click:()=>showID?withdraw(true,true):emit('menu','power')},{role:'close'}]};
+ const items=[file,{label:'编辑',submenu:[{label:'撤销',accelerator:'CmdOrCtrl+Z',click:invoke('undo')},{label:'重做',accelerator:'CmdOrCtrl+Shift+Z',click:invoke('redo')},{type:'separator'},{role:'cut'},{role:'copy'},{role:'paste'},{role:'selectAll'}]},{label:'窗口',submenu:[{role:'minimize'},{role:'togglefullscreen'}]}];
+ if(isMac)items.unshift({label:productName,submenu:[{role:'about'},{role:'hide'},{role:'quit'}]});
  Menu.setApplicationMenu(Menu.buildFromTemplate(items));
 }
+let waitingForSave=false,bypass=false,timeout;
+function finishClose(){
+ if(!waitingForSave)return;
+ waitingForSave=false;clearTimeout(timeout);
+ if(available(main)){bypass=true;main.close();bypass=false}
+}
+handle('flushed',finishClose);
 function create(){
  const d=screen.getPrimaryDisplay().workAreaSize;
- main=new BrowserWindow({title:'StageCue',width:Math.min(1792,Math.max(d.width-30,900)),height:Math.min(1120,Math.max(d.height-36,560)),minWidth:880,minHeight:540,
+ main=new BrowserWindow({title:productName,width:Math.min(1792,Math.max(d.width-30,900)),height:Math.min(1120,Math.max(d.height-36,560)),minWidth:880,minHeight:540,
     show:false,autoHideMenuBar:true,backgroundColor:'#0d0f12',icon:path.join(ASSETS,'StageCue.png'),
     webPreferences:{preload:path.join(__dirname,'preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false,backgroundThrottling:false,spellcheck:false}});
  main.webContents.on('will-navigate',e=>e.preventDefault());
@@ -257,7 +369,7 @@ function create(){
   const bounds=wanted.bounds;wanted=null;
   return {action:'allow',overrideBrowserWindowOptions:{
      ...bounds,...(isMac?{type:'panel',transparent:true}:{}),show:false,frame:false,backgroundColor:isMac?'#00000000':'#000000',focusable:false,skipTaskbar:true,hasShadow:false,
-     title:'StageCue Output',fullscreenable:false,roundedCorners:false,thickFrame:false,enableLargerThanScreen:true,
+     title:productName+' 投影',fullscreenable:false,roundedCorners:false,thickFrame:false,enableLargerThanScreen:true,
      resizable:true,movable:false,closable:true,minimizable:false,maximizable:false,autoHideMenuBar:true,
      webPreferences:{backgroundThrottling:false,contextIsolation:true,nodeIntegration:false,sandbox:true}
   }};
@@ -272,11 +384,18 @@ function create(){
  main.once('ready-to-show',()=>main.show());
  main.on('move',checkScreens);
  main.on('resize',checkScreens);
- main.webContents.on('render-process-gone',()=>{withdraw();clearFiles();if(available(main))dialog.showErrorBox('StageCue','播控进程已退出，已撤下输出窗口。请重启应用。')});
+ main.webContents.on('render-process-gone',()=>{withdraw();clearFiles();if(available(main))dialog.showErrorBox(productName,'播控进程已退出，已撤下输出窗口。请重启应用。')});
  main.on('close',e=>{
   if(modalClose)return;
+  if(extraction.active()){e.preventDefault();emit('advice','请等音频分离结束或取消后再关闭。');return}
+  if(modified&&!waitingForSave&&!bypass&&main.webContents.getURL()){
+    e.preventDefault();waitingForSave=true;emit('flush');
+    timeout=setTimeout(()=>finishClose(),6000);return;
+  }
+  if(waitingForSave){e.preventDefault();return}
+  if(exporting){e.preventDefault();emit('advice','请先停止打包或等待校验完成。');return}
   if(modified||showID){
-   const ans=dialog.showMessageBoxSync(main,{type:'warning',title:'StageCue',buttons:['取消','停止并退出'],defaultId:0,cancelId:0,message:modified?'当前演出有未保存的修改。':'正在投影。',detail:'退出将停止播放，撤下大屏窗口。'});
+   const ans=dialog.showMessageBoxSync(main,{type:'warning',title:productName,buttons:['取消','停止并退出'],defaultId:0,cancelId:0,message:modified?'当前演出有未保存的修改。':'正在投影。',detail:'退出将停止播放，撤下大屏窗口。'});
    if(ans!==1){e.preventDefault();return}
   }
   modalClose=true;withdraw(false);

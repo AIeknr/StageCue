@@ -2,7 +2,7 @@
 // The actual window, IPC bridge, compositor, media decoding and playback come from the application.
 const {app,screen,BrowserWindow,dialog}=require('electron'),assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs');
 const folder=process.env.STAGE_TEST||fs.mkdtempSync(path.join(require('node:os').tmpdir(),'stagecue-check-'));
-fs.mkdirSync(folder,{recursive:true});app.setPath('userData',folder);
+fs.mkdirSync(folder,{recursive:true});app.setPath('userData',fs.mkdtempSync(path.join(folder,'user-')));
 const trace=(...args)=>console.log('TEST',...args),sleep=n=>new Promise(r=>setTimeout(r,n));
 const assets=path.resolve(__dirname,'../app/assets');const doc=path.join(folder,'test.stagecue');
 const getFile=k=>path.join(assets,'Christmas.'+k);
@@ -26,9 +26,11 @@ async function shot(tag){fs.writeFileSync(path.join(folder,tag+'.png'),(await wi
 async function test(){
  await waitFor("document.getElementById('rootPath').textContent.length>0");
  await check("document.getElementById('lobby').hidden",false);
+ await check("document.getElementById('homeBrand').textContent.trim()","响当当ProMax");
+ await check("document.title","响当当ProMax");assert.equal(app.getName(),"响当当ProMax");
  await shot('lobby');await click('homeSample');
  await waitFor("document.querySelector('#preview .ready')!==null",12000);
- await sleep(430);await shot('show');trace(await run("document.body.innerText.slice(0,260)"));
+ await sleep(430);assert(win.getTitle().startsWith('响当当ProMax'));await shot('show');trace(await run("document.body.innerText.slice(0,260)"));
  await check("document.querySelector('#pgmFrame canvas').width",1280);
  await check("document.getElementById('devices').value",'');
  await click('power');await check('!!window.__popup',false);
@@ -84,7 +86,7 @@ async function test(){
  await sleep(1100);await shot('analysis');
  trace('analysis',await run("document.getElementById('analysis').textContent"));
  await check("document.getElementById('ok').textContent",'载入 6 幕');
- await click('ok');await waitFor("document.querySelector('#program .mstate').textContent==='首帧待命'");
+ await click('ok');await waitFor("document.querySelector('#veil').hidden && document.querySelector('#program .mstate').textContent==='首帧待命'");
  await key(' ');await sleep(320);await check("document.querySelector('#program .mstate').textContent",'播放中');
  await key('s');await click('modeEdit');
  await run('document.querySelector("#name").value="Test Scene";document.querySelector("#name").dispatchEvent(new Event("input",{bubbles:true}))');await click('apply');
@@ -95,17 +97,17 @@ async function test(){
  await click('filemenu');await run("document.querySelector('[data-act=open]').click()");
  await waitFor("document.querySelector('#program h2').textContent==='Test Scene'");trace('saved, reopened');
  await waitFor("!document.getElementById('projectName').textContent.startsWith('•')");
- dialog.showOpenDialog=async()=>({canceled:false,filePaths:[path.join(__dirname,'../docs/StageCue-Markers.csv')]});
+ dialog.showOpenDialog=async()=>({canceled:false,filePaths:[path.join(__dirname,'../docs/响当当ProMax-Markers.csv')]});
  await click('import');await click('movieTab');await click('reuse');await click('pick-marks');await click('ok');
  await waitFor("document.getElementById('ok')?.textContent.includes('载入')",15000);
- await click('ok');await waitFor("document.querySelector('#program h2').textContent==='星空序幕'");
+ await click('ok');await waitFor("document.querySelector('#veil').hidden && document.querySelector('#program h2').textContent==='星空序幕'");
  await click('modeEdit');
  await run('window.dispatchEvent(new KeyboardEvent("keydown",{altKey:true,key:"ArrowDown"}))');
  await check("document.querySelector('.scene strong').textContent","天使报信");
  await check("document.querySelectorAll('.scene strong')[1].textContent","星空序幕");
  await click('modeShow');await run("document.querySelectorAll('.scene')[0].click()");
  await key(' ');await waitFor("document.querySelector('#program h2').textContent==='天使报信'");
- await key(' ');await waitFor("document.querySelector('#program h2').textContent==='星空序幕'");
+ await key(' ');await waitFor("document.querySelector('#veil').hidden && document.querySelector('#program h2').textContent==='星空序幕'");
  await key('s');trace('CSV import + reorder + GO OK');
  await click('modeEdit');
  await run("for(let [k,v] of [['end','auto'],['outPoint','0.8']]){let e=document.getElementById(k);e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}))}");

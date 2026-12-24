@@ -1,9 +1,9 @@
 {
   "name": "stagecue",
-  "productName": "StageCue",
-  "version": "2.2.0",
-  "description": "StageCue 剧场播控",
+  "productName": "响当当ProMax",
+  "version": "2.6.0",
+  "description": "响当当ProMax 剧场播控",
   "main": "main.cjs",
-  "author": "StageCue",
+  "author": "响当当ProMax",
   "private": true
 }

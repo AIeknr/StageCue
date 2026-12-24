@@ -1,12 +1,12 @@
 const {app,dialog}=require('electron'),fs=require('node:fs'),path=require('node:path'),os=require('node:os'),assert=require('node:assert/strict');
 const dir=process.env.LAYOUT_TEST||fs.mkdtempSync(path.join(os.tmpdir(),'sc-layout-'));
-fs.mkdirSync(dir,{recursive:true});app.setPath('userData',dir);
+fs.mkdirSync(dir,{recursive:true});app.setPath('userData',fs.mkdtempSync(path.join(dir,'user-')));
 const root=fs.mkdtempSync(path.join(dir,'projects-'));
 let w;const run=js=>w.webContents.executeJavaScript(js,true);
 const wait=t=>new Promise(r=>setTimeout(r,t));
 const click=async id=>{await run('document.querySelector('+JSON.stringify(id)+').click()');await wait(120)};
 const until=async test=>{for(let i=0;i<120;i++){if(await run(test))return;await wait(100)}throw Error(test+' '+await run("document.body.innerText.slice(-360)"))};
-async function shot(name){await wait(140);fs.writeFileSync(path.join(dir,name+'.png'),(await w.webContents.capturePage()).toPNG())}
+async function shot(name){if(/^(show|edit)1440$/.test(name))await until('document.querySelectorAll(".stripImage").length > 0 && [...document.querySelectorAll(".stripImage")].every(x=>x.style.backgroundImage)');await wait(140);fs.writeFileSync(path.join(dir,name+'.png'),(await w.webContents.capturePage()).toPNG())}
 const dims=async(x,y)=>{w.setContentSize(x,y);await wait(230)};
 const px=async(s,x=.5,y=.5)=>await run('(()=>{let b=document.querySelector('+JSON.stringify(s)+').getBoundingClientRect();return {x:Math.round(b.left+b.width*'+x+'),y:Math.round(b.top+b.height*'+y+')}})()');
 async function drag(start,end,tag){
@@ -32,7 +32,7 @@ async function test(){
  await until('!!document.querySelector("#rootPath").textContent');
  await dims(1440,875);
  await shot('welcome');
- dialog.showOpenDialog=async(_,o)=>({canceled:false,filePaths:[o.properties.includes('openDirectory')?root:o.title.includes('标记')?path.join(__dirname,'../docs/StageCue-Markers.csv'):path.join(__dirname,'../app/assets/Christmas.mp4')]});
+ dialog.showOpenDialog=async(_,o)=>({canceled:false,filePaths:[o.properties.includes('openDirectory')?root:o.title.includes('标记')?path.join(__dirname,'../docs/响当当ProMax-Markers.csv'):path.join(__dirname,'../app/assets/Christmas.mp4')]});
  await click('#homeNew');await click('#newRoot');await run('document.querySelector("#newName").value="排练场一"');await shot('new');await click('#ok');
  await until('!!document.querySelector("#pick-video")');
  const file=path.join(root,'排练场一','排练场一.stagecue');assert(JSON.parse(fs.readFileSync(file)).empty);
@@ -44,7 +44,7 @@ async function test(){
  await click('#filemenu');await click('[data-act=home]');await shot('recent');
  await click('[data-recent="0"]');await until("document.querySelector('#program h2')?.textContent==='星空序幕'&&document.querySelector('#lobby').hidden");
  console.log('CHECK create, empty re-open, import, save, recent OK');
- const show=['cues','program','preview','prompt','timeline','transport'],edit=['cues','playerBox','inspector','timeline'];
+ const show=['cues','program','preview','prompt','timeline','transport','music'],edit=['cues','playerBox','inspector','timeline'];
  for(let [x,y] of [[880,540],[1060,670],[1280,720],[1440,825],[1920,1080],[2100,870]]){
    await dims(x,y);console.log('CHECK size',await run('[innerWidth,innerHeight]'));
    await inspect(show);if(x<=1440)await shot('show'+x);

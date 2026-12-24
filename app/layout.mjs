@@ -1,6 +1,6 @@
-import {names,preset,valid,dock,direction,sizeTree,snapped} from './docking.mjs';
+import {names,preset,valid,upgradeShow,dock,direction,sizeTree,snapped} from './docking.mjs';
 const key=m=>'StageCue.docking.v21.'+m;
-const load=m=>{try{const saved=JSON.parse(localStorage.getItem(key(m)));if(valid(saved,m))return saved}catch{}return preset(m)};
+const load=m=>{try{const saved=JSON.parse(localStorage.getItem(key(m)));if(m==='show')return upgradeShow(saved);if(valid(saved,m))return saved}catch{}return preset(m)};
 function place(el,b){Object.assign(el.style,{left:b.x+'px',top:b.y+'px',width:b.w+'px',height:b.h+'px'})}
 export function setupLayout($,tip,redraw){
  const work=$('workspace'),layer=document.createElement('div');layer.id='dockLayer';work.append(layer);

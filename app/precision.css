@@ -1,0 +1,143 @@
+#binToggle,#prefs{flex:none}
+#binToggle.chosen,#setCover.pinned{background:#173e36;border-color:#2c7560;color:var(--mint)}
+#desk #setCover,#autoCover{background:#282e36;font-size:13px;padding:0 7px;flex:none;height:28px;gap:5px}
+#desk #setCover.pinned{color:var(--mint)}
+#autoCover{padding:0 5px}
+#playerBox .bar button svg{width:16px}
+#playerBox .bar #audition{min-width:0;flex:1}
+#playerBox .bar small{white-space:nowrap}
+#desk .hleft{max-width:none}
+#zoomSlider{accent-color:var(--mint);width:clamp(78px,7vw,140px);height:18px;padding:0;margin:0 4px;cursor:pointer}
+#zoom #zoomReset{font:12px var(--mono);min-width:44px;color:#b6f6e1}
+#scroll{overscroll-behavior:contain}
+#ruler{overflow:hidden}
+#lane{overflow:clip}
+#lane .film,#lane .wav{position:relative;overflow:hidden;min-height:0}
+#lane .stripImage{position:absolute;top:0;bottom:0;background:#14181d center/cover no-repeat;border-right:1px solid #06070999;pointer-events:none}
+#lane .wav canvas{display:block;position:absolute;top:4%;height:92%;pointer-events:none}
+#lane .clip .mov{min-height:0}
+#lane .clip{grid-template-rows:minmax(0,1fr) minmax(0,1fr)}
+#desk[data-mode=edit] #lane .clip{grid-template-rows:minmax(0,1.26fr) minmax(0,1fr)}
+#desk[data-mode=edit] #lane .mov{grid-template-rows:min(23px,44%) 1fr}
+#desk[data-mode=edit] .editTools button{font-size:13px;padding-inline:7px;gap:4px;height:29px}
+#redo i{transform:scaleX(-1)}
+#desk[data-mode=edit] #bound{display:none}
+#desk[data-mode=edit] .assetCap{font-size:12px}
+#desk[data-mode=edit] .assetCap strong{font-size:11px;padding-block:1px}
+#desk[data-mode=edit] .clip.selected{box-shadow:inset 0 0 0 2px var(--mint),0 0 0 2px var(--mint)}
+#placeLine{position:absolute;inset-block:0;width:3px;background:var(--mint);z-index:6;pointer-events:none}
+#placeLine:after{content:attr(data-tip);position:absolute;left:5px;top:0;background:var(--mint);color:#17302a;padding:3px 6px;font-size:12px;white-space:nowrap;border-radius:4px}
+#desk .fileOver{outline:2px dashed var(--mint)!important;outline-offset:-3px;background-color:#173932}
+#mediaBin{position:absolute;inset:0;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;z-index:5;background:#181b20}
+.browsing>#scenes,.browsing>.bar{visibility:hidden}
+#binCount{color:#a7b6c5;font-size:12px;white-space:nowrap}
+#mediaBin .bar{padding:0 10px;gap:7px}
+#mediaBin h2{font-size:15px;white-space:nowrap}
+#mediaBin .bar i{color:var(--mint)}
+#mediaBin button{padding:0 7px;margin:0;height:28px;font-size:12px;gap:5px}
+#mediaBin button i svg{width:15px;height:15px}
+#mediaBin .binSearchLine,.binAdd,.miniFx,#fxEdit,.fxLine,.binOps,.binLoc,.binFx,.mkButtons,.presetLine,.optional{display:flex;gap:7px;align-items:center}
+.binSearchLine,.binAdd{padding:10px;border-bottom:1px solid var(--edge)}
+#mediaBin :is(input,select){height:30px;font-size:13px;padding:0 5px;min-width:0}
+#mediaBin .binSearchLine select{width:82px;flex:none}
+.binAdd{border-top:1px solid var(--edge);border-bottom:none}
+#mediaBin .binAdd button{background:#303740;flex:1}
+#mediaBin #binFiles{background:#244139;color:var(--mint)}
+#mediaRows{overflow:auto;min-height:0;background:#13161a}
+.binCard{display:grid;grid-template-columns:62px minmax(0,1fr);gap:7px 10px;padding:10px;border-bottom:1px solid #2b3138;align-items:center;cursor:grab}
+.binCard:hover{background:#20262d}
+.binPic{display:grid;place-items:center;width:100%;aspect-ratio:16/9;overflow:hidden;border-radius:5px;background:#1f303b;color:#8bdaec}
+.binPic img{width:100%;height:100%;object-fit:contain;pointer-events:none;grid-area:1/1}
+.binMeta b,.binMeta small,.fxLine strong{display:block;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;font-size:13px}
+.binMeta small{font-size:12px;color:var(--d);margin-top:3px}
+.binOps,.binLoc,.binFx{grid-column:1/-1;flex-wrap:wrap;gap:4px;font-size:12px}
+#mediaBin :is(.binOps,.binLoc,.binFx) button{height:23px;padding:0 6px;background:#282e36;border-radius:5px}
+#mediaBin .binOps button:first-child{margin-right:auto}
+#mediaBin .binOps .usedTag{color:var(--mint);background:#19362e}
+#mediaBin .binOps .unusedTag{color:#f0bf6c;background:#352c21;opacity:1}
+#mediaBin .binLoc button{color:#9ec9ff}
+#mediaBin button:hover:enabled{filter:brightness(1.3)}
+.binBlank{text-align:center;color:var(--d);margin-top:25px;line-height:2;font-size:13px}
+#fx .empty,#fxEdit .empty{border:1px dashed #495362;background:transparent;color:#9eabb9}
+.miniFx{font-size:12px;color:#a9b5c3;justify-content:space-between}
+#fxEdit{gap:4px}
+#fxEdit button{height:26px;gap:4px;background:#29323c;border:1px solid #384551;font-size:12px;padding:0 6px}
+#fxEdit button span{display:none}
+#fxEdit button kbd{font:11px var(--mono);padding:0;background:none;border:0}
+#fxEdit button svg{height:13px;width:13px}
+#fxEdit .playing,#tips .fxLine.playing{background:#235449;color:var(--mint)}
+.fxLine{background:#15191f;margin-top:10px;padding:12px;border:1px solid var(--edge);border-radius:9px}
+.fxLine>div{flex:1;min-width:0;margin:0 6px}
+#tips .fxLine input,#tips progress{width:100%;display:block;accent-color:var(--mint);height:16px;margin-top:6px;padding:0}
+#tips .fxLine button{margin:0;font-size:14px}
+dialog#markerSetup{padding:20px 24px;border-radius:13px;border:1px solid #3e4958;background:#191e25;color:white;width:500px;max-height:96vh;box-shadow:0 18px 100px #0009;overflow:auto}
+#markerSetup::backdrop{background:#06080bc9}
+#markerSetup h2{font-size:20px}
+#markerSetup h2 span{color:var(--mint);font-size:13px;margin-left:7px}
+#markerSetup p,#markerSetup label,.presetLine label{font-size:13px;color:#acbac9;display:block;margin-top:11px}
+#markerSetup :is(input,select),.presetLine select{margin-top:5px;font-size:14px;height:34px}
+.mkGrid{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+.mkButtons{margin-top:19px}
+#mkAlert{color:#ff9c9c;flex:1;font-size:12px}
+#mkIn{color:var(--mint)}
+#tips.keysPane{width:min(780px,95vw);display:flex;flex-direction:column}
+.presetLine{align-items:flex-end;margin:6px 0 18px;gap:13px}
+.presetLine label{flex:1}
+#shortList{display:grid;grid-template-columns:repeat(2,1fr);gap:1px 19px;overflow:auto}
+#shortList>div{display:flex;align-items:center;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--thin);font-size:14px;color:#ced9e5}
+#tips #shortList button{height:26px;padding:0 9px;font:12px var(--mono);min-width:60px;border-radius:5px;background:#272d36;color:#c1d2e8}
+#tips #shortList button.record{color:var(--mint);border-color:var(--mint)}
+#tips #hotkeyHelp,#tips .exportIntro small{color:var(--d);font-size:13px}
+#tips .packageAction{color:var(--mint)}
+.exportIntro{padding:16px 18px;background:#171b20;border-radius:9px;margin-top:16px}
+.exportIntro b{color:var(--mint)}
+.optional{margin:15px 0 6px;font-size:14px}
+.optional input{width:16px;height:16px;accent-color:var(--mint)}
+.travelPath{user-select:text;color:var(--mint)!important;overflow-wrap:anywhere}
+#travelStop,#travelReveal{margin:15px 0 0!important}
+#tips #reviewMark{color:var(--amber)}
+@media(width<1510px){header .hleft .brand{font-size:0;gap:0}header .hleft em{display:none}}
+@media(width<1300px){header #projectName{display:none}header .hright button{width:30px}header #devices{max-width:134px}header #arrange span{display:none}header .hleft{gap:3px}}
+@media(width<1060px){header .hright{gap:1px}header .hleft #import,header .hleft #filemenu{font-size:13px}header #save{padding:2px}header .hleft #import i,header #binToggle i{display:none}header #devices{max-width:100px}header #display i{display:none}header #power{gap:4px}header .hleft button{padding:0 4px}}
+@container(width<1250px){#desk[data-mode=edit] #timeline>.bar>:is(h2,i,em),#desk[data-mode=edit] #timeline .totalTime{display:none}}
+@container(width<1000px){#desk[data-mode=edit] #zoomSlider,#desk[data-mode=edit] .editTools button kbd{display:none}#desk[data-mode=edit] .editTools button:not(#undo,#redo) i{display:none}#zoom{margin:0;gap:1px}}
+@container(width<680px){#playerBox #size,#playerBox #fps,#playerBox .bar em{display:none}}
+@container(width<390px){#playerBox .bar>i,#mediaBin .bar>i{display:none}#playerBox .bar{gap:4px;padding:0 7px}#playerBox .bar h2{font-size:13px}}
+@container(width<265px){#binCount{display:none}.binCard{grid-template-columns:52px minmax(0,1fr)}.miniFx span{display:none}#mediaBin .binAdd button{padding:0 5px}}
+@media(width<1050px){#tips.importer .scrubBtns button{padding-inline:5px;font-size:12px}.scrubBtns{gap:4px}}
+
+
+#desk #timeline .editTools #redo i{display:inline-flex}
+#markerSetup .primary{background:var(--mint);color:#103d2f}
+#mkCancel{border:1px solid var(--edge)}
+#desk[data-mode=edit] #lane{cursor:crosshair}
+#desk[data-mode=edit] #lane .clip{cursor:crosshair}
+#desk #timeline #redo i svg{color:var(--mint)}
+#desk #settings{gap:8px}
+@container (height<570px){
+ #settings label{gap:3px;font-size:13px}
+ #settings :is(input,select){height:32px;font-size:14px}
+ #settings textarea{height:42px}
+ #settings .sync{padding-bottom:5px}
+ #settings .editfoot{padding-block:4px}
+ #desk #settings{gap:6px}
+}
+@container (height<430px){#desk #settings{gap:6px}#settings .sync{display:none}}
+
+
+#desk[data-mode=edit] #filmToggle{display:none}
+#filmToggle{font-size:13px;height:27px;padding:0 7px;background:#282d34;color:var(--d)}
+#filmToggle i svg{width:15px}
+#filmToggle.pinned{background:#193b34;color:var(--mint)}
+#desk[data-mode=show] .showFilm .mov{position:relative}
+#desk[data-mode=show] .showFilm .film{position:absolute;inset:0;opacity:.65}
+#desk[data-mode=show] .showFilm .assetCap{position:relative;z-index:1;color:white;text-shadow:0 1px 3px #000;background:linear-gradient(to right,#050708af,transparent 280px);font-size:14px}
+#desk[data-mode=show] .showFilm .assetCap strong{background:var(--color)}
+@container (width<870px){#filmToggle i,#timeline .legend{display:none}}
+@container (width<670px){#timeline #zoomSlider,#timeline>.bar>h2{display:none}}
+
+#desk[data-mode=edit] #lane{touch-action:none}
+#desk[data-mode=edit] #needle{pointer-events:auto;cursor:ew-resize}
+#desk[data-mode=edit] #needle::before{content:"";position:absolute;inset:0 -7px}
+#desk[data-mode=edit] #lane.scrubbing,#desk[data-mode=edit] #lane.scrubbing *{cursor:ew-resize}
+#desk[data-mode=edit] #lane.scrubbing #needle,#desk[data-mode=edit] #lane.scrubbing #needle:after{background:var(--mint)}

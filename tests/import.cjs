@@ -18,6 +18,7 @@ async function test(){
  await until('!!document.querySelector("#rootPath").textContent');await dims(1440,870);
  const folder=path.join(fixtures,'mixed'),video=path.join(fixtures,'long','twenty.mp4'),audio=path.join(fixtures,'long','long.wav');
  dialog.showOpenDialog=async(_,o)=>({canceled:false,filePaths:[o.title.includes('存放目录')?root:o.title.includes('文件夹')?folder:o.title.includes('图片、视频')?path.join(folder,'02.png'):o.title.includes('视频')?video:o.title.includes('音轨')?audio:project]});
+ dialog.showSaveDialog=async()=>({canceled:false,filePath:path.join(root,'新序列-'+Date.now()+'.stagecue')});
  await click('#homeNew');await click('#newRoot');await run('document.querySelector("#newName").value="试演"');await click('#ok');
  await until('!!document.querySelector("#addFolder")');await shot('empty');
  await click('#addFolder');await until('document.querySelector("#intakeProgress").hidden');
@@ -40,7 +41,7 @@ async function test(){
  assert.equal(await textOf('#program h2'),'02');assert((await pixel())[0]>220);
  await click('#modeEdit');await click('#merge');await click('#modeShow');await run("document.querySelector('.scene').click()");await key(' ');await wait(1400);
  assert((await pixel())[1]>80);await key('s');say('mixed re-open, merge and continuous playback OK');
- await click('#import');await click('#ok');await until('!!document.querySelector("#movieTab")');await click('#movieTab');await click('#pick-video');await click('#pick-audio');
+ await click('#import');await until('!!document.querySelector("#movieTab")');await click('#movieTab');await click('#append');await click('#pick-video');await click('#pick-audio');
  if(process.env.QUICK)await set('scanType','quick');
  await shot('setup');await click('#ok');await until("document.querySelector('#ok')?.textContent==='载入 3 幕'",1000);
  await wait(420);await shot('results');
@@ -57,11 +58,11 @@ async function test(){
  await click('#splitCut');assert.equal(await textOf('#ok'),'载入 4 幕');await click('#rUndo');await click('#mergeNext');
  await dims(880,540);await shot('small');await dims(1380,820);await click('#ok');await until("document.querySelector('#veil').hidden");assert.equal(await textOf('#total'),'02');
  say('long timeline merge and split OK');
- await click('#import');await click('#ok');await until('!!document.querySelector("#addFiles")');
- await click('#addFiles');await until('document.querySelector("#intakeProgress").hidden');await click('#append');await click('#ok');await until("document.querySelector('#veil').hidden",600);
+ await click('#import');await until('!!document.querySelector("#addFiles")');
+ await click('#addFiles');await until('document.querySelector("#intakeProgress").hidden');assert(await run("document.getElementById('append').checked"));await click('#ok');await until("document.querySelector('#veil').hidden",600);
  assert.equal(await textOf('#total'),'03');say('append OK');
- await click('#import');await click('#ok');await until('!!document.querySelector("#movieTab")');
- await click('#movieTab');await click('#pick-audio');await click('#ok');
+ await click('#import');await until('!!document.querySelector("#movieTab")');
+ await click('#movieTab');await click('#append');await click('#pick-audio');await click('#ok');
  await until("document.querySelector('#ok')?.textContent==='载入 3 幕'",600);
  say('audio-only',await textOf('#analysis'));await click('#ok');await until("document.querySelector('#veil').hidden");await key(' ');
  assert.deepEqual(await pixel(),[0,0,0,255]);say('PASS');

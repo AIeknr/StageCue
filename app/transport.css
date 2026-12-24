@@ -1,0 +1,56 @@
+/* The tab and transport stay in the same dock at every control desk size. */
+#cuePad{
+  flex:none;width:clamp(235px,36cqw,440px);height:min(89cqh,170px);
+  display:grid;grid-template-rows:clamp(24px,21cqh,33px) minmax(0,1fr);
+  gap:clamp(5px,5cqh,10px);padding-bottom:3px
+}
+#playModes{display:grid;grid-template-columns:.85fr 1.15fr;background:#101317;border:1px solid #333940;border-radius:8px;padding:2px;gap:2px}
+#playModes button{font-size:clamp(12px,1.32cqw,15px);color:#aeb7c4;height:100%;padding:0 3px;border:0;line-height:1.1;border-radius:5px}
+#playModes button[aria-pressed=true]{color:var(--mint);background:#263e38;box-shadow:inset 0 0 0 1px #42695d;font-weight:620}
+#cueKeys{display:grid;min-height:0;grid-template-columns:21% minmax(0,1fr) 21%;gap:clamp(5px,.85cqw,11px)}
+#cueKeys button{width:100%;height:100%;min-width:0;min-height:0;padding:0 4px;flex-direction:column;gap:clamp(3px,4cqh,9px);border-radius:9px}
+#cueKeys .skipCue{color:#e0e8f2;background:#292f37;border:1px solid #414a55;box-shadow:0 3px 0 #101317;font-size:clamp(12px,1.35cqw,15px);line-height:1.14}
+#cueKeys .skipCue:enabled:hover{background:#35433f;border-color:#56b89d;color:#7cf3d1}
+#cueKeys .skipCue:enabled:active{transform:translateY(2px);box-shadow:none}
+#cueKeys .skipCue:disabled{opacity:.36}
+#cueKeys .skipCue svg{width:clamp(18px,min(3cqw,22cqh),31px);height:clamp(18px,min(3cqw,22cqh),31px)}
+#cueKeys #go{box-shadow:0 3px 0 #20785e;overflow:hidden}
+#cueKeys #go:enabled:active{box-shadow:none}
+#cueKeys #go .lead{font-size:clamp(20px,min(3.3cqw,23cqh),38px);gap:clamp(4px,.65cqw,10px);font-family:var(--sans);line-height:1.1}
+#cueKeys #go kbd{padding:3px 6px;margin:0;font-size:clamp(11px,1.25cqw,14px)}
+#cueKeys #go .sub{font-size:clamp(12px,1.32cqw,16px);line-height:1.25;max-width:96%}
+#go[data-action=pause]{background:#ffc469;color:#34250f;border-color:#ffdf9b;box-shadow:0 3px 0 #96612a!important}
+#go[data-action=pause]:enabled:hover{background:#ffd798}
+#go[data-action=pause] kbd{color:#64411b;border-color:#9c632b99}
+#prompt .say{overflow-x:hidden}
+#what strong{flex-shrink:1;min-width:0}
+#what{white-space:nowrap}
+@container (width < 850px){
+  #cuePad{width:clamp(200px,40cqw,292px)}
+  #cueKeys #go kbd{display:none}
+  #cueKeys .skipCue{font-size:12px}
+  #what{gap:4px}
+}
+@container (height < 107px){
+  #cueKeys button{gap:3px}
+  #cueKeys #go .lead{font-size:19px}
+  #cueKeys #go .sub{font-size:11px}
+  #role,#what{font-size:12px}
+  #line{margin:3px 0}
+}
+@container (width < 520px){
+  #cuePad{width:180px}
+  #cueKeys .skipCue span,#role{display:none}
+  #cueKeys #go .lead i{display:inline-flex}
+  #playModes button{font-size:11px}
+}
+@container (width < 385px){
+  #cuePad{width:155px}
+  #cueKeys{gap:3px}
+  #playModes{grid-template-columns:1fr 1.55fr;padding:1px}
+  #playModes button{padding:0;font-size:10px}
+  #cueKeys #go .lead{font-size:16px}
+  #cueKeys #go .sub{font-size:10px}
+  #cueKeys #go .lead i{display:none}
+  #line{font-size:14px!important}
+}

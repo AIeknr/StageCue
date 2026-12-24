@@ -1,9 +1,9 @@
 {
   "name": "stagecue-desktop-build",
-  "version": "2.2.0",
+  "version": "2.6.0",
   "private": true,
   "scripts": {
-    "test": "node --test tests/model.mjs tests/docking.mjs tests/assembly.mjs",
+    "test": "node --test tests/model.mjs tests/docking.mjs tests/assembly.mjs tests/v23.mjs tests/transport.mjs tests/v25.mjs tests/v26.mjs",
     "build:win": "node scripts/pack.mjs win32 x64",
     "build:mac-arm": "node scripts/pack.mjs darwin arm64",
     "build:mac-intel": "node scripts/pack.mjs darwin x64"

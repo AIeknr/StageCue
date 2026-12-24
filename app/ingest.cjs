@@ -9,10 +9,10 @@ module.exports=function install({handle,main,dialog,types,media,drop}){
      if(!Array.isArray(paths)||!paths.every(f=>typeof f==='string'&&path.isAbsolute(f)))throw Error('无效的拖放来源。');
      roots=paths;
    }else{
-     const folder=mode==='directory';
-     const r=await dialog.showOpenDialog(main(),{title:folder?'导入素材文件夹':'添加图片、视频和音频',
+     const folder=mode==='directory',sounds=mode==='sounds'||mode==='music'||mode==='audioTrack';
+     const r=await dialog.showOpenDialog(main(),{title:folder?'导入素材文件夹':mode==='audioTrack'?'添加音轨素材':mode==='visualTrack'?'添加视频或图片':mode==='music'?'添加音乐伴奏（可多选）':sounds?'添加临时音效（可多选）':'添加图片、视频和音频',
         properties:[folder?'openDirectory':'openFile','multiSelections'],
-        ...folder?{}:{filters:[{name:'图片、视频和音频',extensions:[...extensions.keys()]}]}});
+        ...folder?{}:{filters:[mode==='visualTrack'?{name:'视频和图片',extensions:[...types.video,...types.image]}:sounds?{name:mode==='music'?'音乐伴奏':'临时音效',extensions:types.audio}:{name:'图片、视频和音频',extensions:[...extensions.keys()]}]}});
      if(r.canceled)return null;roots=r.filePaths;
    }
    const seen=new Set(),picked=[],faults=[];let skipped=0;

@@ -4,7 +4,7 @@ import {pair,unbound,stem,lengthOf,fromBank,combine} from './assembly.mjs';
 import {reviewHTML,createReview} from './review.mjs';
 const labels={image:'图片',audio:'音频',video:'视频'};
 const size=n=>n>1073741824?(n/1073741824).toFixed(2)+' GB':n>1048576?(n/1048576).toFixed(1)+' MB':Math.ceil(n/1024)+' KB';
-export function openImport({$,icon,esc,modal,tip,empty,existing,oldScenes,activeFiles,releaseFiles,apply}){
+export function openImport({$,icon,esc,modal,tip,empty,appendDefault,finished,existing,oldScenes,activeFiles,releaseFiles,apply,markerKey,bindMusic,playlist=[]}){
  const choices=(name,title,btn)=>`<div class="sourcePick">
   <i>${icon(({video:'video',audio:'sound',marks:'flag'})[name])}</i><div><b>${title}</b><span id="file-${name}"></span></div>
   <button class="removePick" id="del-${name}" title="移除文件">${icon('close')}</button><button id="pick-${name}">${btn}</button></div>`;
@@ -20,9 +20,9 @@ export function openImport({$,icon,esc,modal,tip,empty,existing,oldScenes,active
     <button id="clearBin">清空</button></div>
    <div id="dropZone">
     <div id="binEmpty">${icon('folder')}<h3>把文件或文件夹拖到这里</h3>
-    <span>自动读取子文件夹，按名称中的数字排序</span><small>JPG · PNG · WebP · MP4 · MOV · WAV · MP3 · M4A 等</small>
+    <span>按名称中的数字排序，导入后复制到工程的 Media 目录</span><small>JPG · PNG · WebP · MP4 · MOV · WAV · MP3 · M4A 等</small>
     <button id="useMovie">已经剪好整条视频？解析成品 ${icon('arrow')}</button></div>
-    <div id="binHeader" class="binGrid" hidden><span>顺序</span><span>预览</span><span>场次名称 / 来源</span><span>配音</span><span>时长</span><span>调整</span></div><div id="binItems"></div>
+    <div id="binHeader" class="binGrid" hidden><span>入列</span><span>预览</span><span>场次名称 / 来源</span><span>配音</span><span>时长</span><span>调整</span></div><div id="binItems"></div>
    </div>
    <div class="binNote" id="binNote"></div>
   </section>
@@ -30,7 +30,7 @@ export function openImport({$,icon,esc,modal,tip,empty,existing,oldScenes,active
    <div id="filmSetup">
     <div class="inputs"><h3>成品时间线</h3>
      ${choices('video','画面','选择视频')+choices('audio','外部音轨','选择音频')+choices('marks','现有标记','选择标记')}
-     <div class="filmExtras"><button id="reuse">沿用当前素材</button><span>音画从 00:00 对齐，外部音频替换原声。</span></div>
+     <div class="filmExtras"><button id="reuse">沿用当前素材</button><span>素材将复制到工程。外部音轨从 00:00 替换原声。</span></div>
     </div>
     <div class="filmSettings"><h3>分幕设置</h3>
      <label>分幕方式<select id="strategy">
@@ -56,16 +56,43 @@ export function openImport({$,icon,esc,modal,tip,empty,existing,oldScenes,active
  </div>`;
  let bank=[],mode='basic',items={},busy=false,closed=false,abort,film,results,review,chosen=[],failed=[],skipped=0,workSrc=null;
  let accepted=false,owned=new Map(),warnUntil=0;
+ // Keep this import isolated. Cancelling the wizard must leave the live playlist untouched.
+ const pending=[],draft={
+   items:()=>[...playlist,...pending],
+   async import(){
+     const added=[];
+     try{
+       const result=await host.collect('music');
+       if(!result)return;
+       if(closed){releaseFiles(result.picked);return}
+       result.picked.forEach(record);
+       for(const file of result.picked){
+         if(closed||!$('mkMusic')||pending.length+playlist.length>=4000)break;
+         if(file.kind!=='audio')continue;
+         let src;
+         try{
+           src=await source(null,file);
+           if(closed||!$('mkMusic'))return;
+           const row={...file,duration:src.duration,musicId:crypto.randomUUID()};
+           added.push(row);pending.push(row);
+         }catch{}finally{src?.dispose()}
+       }
+       if(!closed&&$('mkAlert'))$('mkAlert').textContent=added.length?'已添加 '+added.length+' 首，创建序列后同步。':'请检查音频文件及列表容量。';
+       return added;
+     }catch(e){if(!closed&&$('mkAlert'))$('mkAlert').textContent=e.message}
+   }
+ };
  modal(empty?'导入素材  /  '+String(empty.name).slice(0,40):'导入素材',html,submit,'创建演出序列',cleanup);
  const shell=$('tips');shell.classList.add('importer');
  const actions=shell.querySelector('.actions');
  actions.insertAdjacentHTML('afterbegin',`<button id="backScan" hidden>‹ 调整分析</button><span class="footStats" id="stats"></span><span class="space"></span>
- <label class="lineOpt" id="appendBox" ${(!existing||empty)?'hidden':''}><input type="checkbox" id="append">追加到当前工程</label>`);
+ <label class="lineOpt" id="appendBox" ${(!existing||empty)?'hidden':''}><input type="checkbox" id="append" ${appendDefault?'checked':''}>追加到当前工程</label>`);
  function cleanup(){
   closed=true;abort?.abort();review?.dispose();
   if(!accepted){workSrc?.dispose();if(film!==workSrc)film?.dispose()}
   else if(film&&film!==workSrc)film.dispose();
   shell.classList.remove('importer','committing','reviewing');
+  if(accepted)finished?.();
   const live=new Set(activeFiles().map(f=>f.key));
   releaseFiles([...owned.values()].filter(f=>!live.has(f.key)));
  }
@@ -87,15 +114,16 @@ export function openImport({$,icon,esc,modal,tip,empty,existing,oldScenes,active
  }
  function update(){
    if(closed)return;
+   if($('reviewMark'))$('reviewMark').textContent='打标 '+markerKey;
    const file=mode==='basic',ready=!!review&&!file;
-   const arr=unbound(bank),n=file?arr.length:chosen.length;
+   const arr=unbound(bank).filter(f=>!f.reserve),n=file?arr.length:chosen.length;
    $('basicTab').classList.toggle('chosen',file);$('movieTab').classList.toggle('chosen',!file);
    $('basicPane').hidden=!file;$('moviePane').hidden=file;
    shell.classList.toggle('reviewing',ready);
    $('backScan').hidden=!ready;$('filmSetup').hidden=$('filmHint').hidden=!!review;$('reviewPanel').hidden=!review;
    $('ok').disabled=busy||(file&&!n)||(!file&&!ready&&!items.video&&!items.audio);
    $('ok').textContent=ready?'载入 '+n+' 幕':file?(n?'生成 '+n+' 幕':'创建演出序列'):results?'重新生成分幕':'开始分析';
-   $('stats').textContent=file?bank.length+' 份素材　·　'+n+' 幕':ready?'已选序列　'+n+' 幕':'支持单独导入长音轨';
+   $('stats').textContent=file&&bank.length&&!n?'请勾选至少一幕，其余素材只加入素材箱':file?bank.length+' 份素材　·　'+n+' 幕':ready?'已选序列　'+n+' 幕':'支持单独导入长音轨';
  }
  function chooseMode(to){
    if(closed||busy)return;
@@ -118,7 +146,7 @@ export function openImport({$,icon,esc,modal,tip,empty,existing,oldScenes,active
    let total=0;
    $('binItems').innerHTML=rows.map((f,i)=>{
      const snd=byKey.get(f.track),len=lengthOf(f,snd,duration());
-     total+=len;
+     if(!f.reserve)total+=len;
      const visual=f.kind!=='audio';
      const target=visual?`<select class="pairTrack" data-key="${f.key}" aria-label="配音">
        <option value="">${f.kind==='video'&&f.embedded?'视频原声':'无配音'}</option>
@@ -127,14 +155,14 @@ export function openImport({$,icon,esc,modal,tip,empty,existing,oldScenes,active
      </select>`:'<span class="singleAudio">音频单独播放</span>';
      const field=f.kind==='image'&&!snd?`<input class="seconds" type="number" min=".1" max="86400" step=".1" value="${len}" title="显示秒数">`:`<samp title="${len.toFixed(3)} 秒">${exactTime(len)}</samp>`;
      return `<div data-file="${f.key}" class="binGrid">
-      <samp>${fmt(i+1)}</samp>${f.thumb?'<img alt="" src="'+f.thumb+'">':'<i class="audioBadge">'+icon('sound')+'</i>'}
+      <input type="checkbox" class="includeRow" title="勾选后加入时间线，取消后只放入素材箱" ${f.reserve?'':'checked'}>${f.thumb?'<img alt="" src="'+f.thumb+'">':'<i class="audioBadge">'+icon('sound')+'</i>'}
       <div><input aria-label="场次名称" maxlength="60" class="rowName" value="${esc(f.title||stem(f.name))}"><small title="${esc(f.rel)}">${labels[f.kind]} · ${esc(f.name)}　${size(f.size)}</small></div>
       ${target}${field}
       <span class="rowOps"><button data-dir="-1" ${i?'':'disabled'} title="上移">${icon('up')}</button><button data-dir="1" ${i<rows.length-1?'':'disabled'} title="下移">${icon('down')}</button><button data-remove title="移除素材">${icon('close')}</button></span></div>`;
    }).join('');
    $('dropZone').scrollTop=scroll;
    const errors=failed.length?' · 无法导入 '+failed.length+' 项':'';
-   $('binNote').innerHTML=`<span>${bank.length?'合计 '+exactTime(total)+'　·　'+(sounds.length-rows.filter(f=>f.kind==='audio').length)+' 组配音。音频单独播放时显示黑底。':'图片可设时长，配音后跟随声音长度。'}${skipped?' · 跳过 '+skipped+' 项':''}</span>${errors?'<button id="faults">'+errors+'</button>':''}`;
+   $('binNote').innerHTML=`<span>${bank.length?'合计 '+exactTime(total)+'　·　'+(sounds.length-rows.filter(f=>f.kind==='audio').length)+' 组配音。取消勾选仅存入素材箱。纯音频显示黑底。':'图片可设时长，配音后跟随声音长度。'}${skipped?' · 跳过 '+skipped+' 项':''}</span>${errors?'<button id="faults">'+errors+'</button>':''}`;
    if($('faults'))$('faults').onclick=()=>tip(failed.slice(0,5).join('　/　'),8000);
    update();
  }
@@ -183,7 +211,8 @@ export function openImport({$,icon,esc,modal,tip,empty,existing,oldScenes,active
  $('binItems').oninput=e=>{if(e.target.matches('.rowName'))rowFor(e.target).title=e.target.value};
  $('binItems').onchange=e=>{
    const el=e.target,item=rowFor(el);if(!item)return;
-   if(el.matches('.seconds'))item.seconds=Math.min(86400,Math.max(.1,+el.value||duration()));
+   if(el.matches('.includeRow'))item.reserve=!el.checked;
+   else if(el.matches('.seconds'))item.seconds=Math.min(86400,Math.max(.1,+el.value||duration()));
    else if(el.matches('.pairTrack')){
      for(const f of bank)if(f.track&&f.track===el.value){f.track=null;f.unpaired=true}
      item.mute=el.value==='mute';item.track=item.mute?null:el.value||null;item.unpaired=!item.track;
@@ -240,7 +269,7 @@ export function openImport({$,icon,esc,modal,tip,empty,existing,oldScenes,active
  $('reuse').disabled=!existing||!!existing.parts;
  $('reuse').onclick=()=>{
     if(!existing||existing.parts)return;
-    chooseMode('movie');invalidate();items.video=existing.video;items.audio=existing.audio;setup();
+    $('append').checked=false;chooseMode('movie');invalidate();items.video=existing.video;items.audio=existing.audio;setup();
  };
  $('strategy').onchange=()=>{setup();if(results&&!results.scanned&&!$('skip').checked)invalidate()};
  $('skip').onchange=()=>{invalidate();$('scanType').disabled=$('skip').checked};
@@ -265,7 +294,7 @@ export function openImport({$,icon,esc,modal,tip,empty,existing,oldScenes,active
    const stats=[short(film.duration),scanned?(bounds.length-2)+' 个切点　·　'+(bounds.length-1)+' 个画面场景':'',film.at?groups.parts.length+' 个声音段落':'无音轨'].filter(Boolean);
    $('reviewPanel').hidden=false;$('filmSetup').hidden=$('filmHint').hidden=true;
    shell.classList.add('reviewing');
-   review=createReview({$,esc,tip,src:film,cues:list,db,change(rows){
+   review=createReview({$,esc,tip,src:film,cues:list,db,bindMusic:bindMusic&&((...args)=>bindMusic(...args,draft)),change(rows){
     chosen=rows;
     $('analysis').textContent=stats.join('　·　')+'　→　'+rows.length+' 幕'+(scanned&&$('scanType').value==='quick'?'　·　快速估算':'');
     if(review){warnUntil=0;update()}
@@ -304,7 +333,8 @@ export function openImport({$,icon,esc,modal,tip,empty,existing,oldScenes,active
     working(true,'正在准备演出…');
     const signal=abort.signal;
     if(mode==='basic'){
-      const assembled=fromBank(bank,duration());
+      const reserve=new Set(bank.filter(f=>f.reserve).flatMap(f=>[f.key,f.track]).filter(Boolean));
+      const assembled=fromBank(bank.filter(f=>!reserve.has(f.key)),duration());
       cues=assembled.cues;workSrc=sequence(assembled.parts);
       name=cues[0].name+' · 演出';
     }else{
@@ -323,7 +353,9 @@ export function openImport({$,icon,esc,modal,tip,empty,existing,oldScenes,active
     if(closed||signal.aborted)return false;
     shell.classList.add('committing');$('halt').hidden=true;$('closeModal').disabled=$('cancel').disabled=true;
     status('正在建立演出序列…',100);
-    await apply(workSrc,cues,name,values,()=>!closed&&!signal.aborted,append);
+    const used=new Set(cues.map(c=>c.musicId));
+    const songs=mode==='basic'?[]:append?pending:[...playlist.filter(f=>used.has(f.musicId)),...pending];
+    await apply(workSrc,cues,name,values,()=>!closed&&!signal.aborted,append,mode==='basic'?bank:[],songs);
     accepted=true;return true;
    }catch(e){report(e);return false}
    finally{

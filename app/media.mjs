@@ -1,5 +1,6 @@
 import {Input,ALL_FORMATS,CustomSource,CanvasSink,AudioBufferSink} from './vendor/media.mjs';
 
+import {upper,views,end,audible,audibleTrack,mixFiles} from './mix.mjs';
 const chunk=4*1024*1024;
 export async function read(info,first=0,last=info.size){
  if(last-first<=chunk)return new Uint8Array(await host.read(info.key,first,last));
@@ -29,7 +30,7 @@ export async function source(video,audio,options={}){
    const vt=vi?await vi.getPrimaryVideoTrack():null;
    if(vi&&(!vt||!await vt.canDecode()))throw Error('无法解码画面。建议使用 H.264 MP4。');
    const at=ai&&!options.mute?await ai.getPrimaryAudioTrack():null;
-   if((audio&&!at)||(at&&!await at.canDecode()))throw Error('无法解码这条音轨。建议使用 PCM WAV 或 AAC。');
+   if((audio&&!options.mute&&!at)||(at&&!await at.canDecode()))throw Error('无法解码这条音轨。建议使用 PCM WAV 或 AAC。');
    if(!vt){
      if(image)fixed=await bitmap(video);
      else{fixed=document.createElement('canvas');fixed.width=1280;fixed.height=720;fixed.getContext('2d',{alpha:false}).fillRect(0,0,1280,720)}
@@ -46,7 +47,7 @@ export async function source(video,audio,options={}){
 export function allFiles(src){
  if(!src)return [];
  const list=src.parts?.length?src.parts.flatMap(p=>[p.visual,p.audio]):[src.video,src.audio];
- return [...new Map(list.filter(Boolean).map(f=>[f.key,f])).values()];
+ return [...new Map([...list,...mixFiles(src.mix)].filter(Boolean).map(f=>[f.key,f])).values()];
 }
 // At most three idle demuxers. Concurrent PGM/PVW and thumbnails acquire temporary leases.
 export function sequence(parts,rate=25){
@@ -54,7 +55,9 @@ export function sequence(parts,rate=25){
  let duration=0,closed=false;const cache=new Map();
  const spans=parts.map((p,id)=>{
    if(!Number.isFinite(p.duration)||p.duration<=0||(!p.audio&&!p.visual))throw Error('素材片段时长无效。');
-   const a=duration;duration+=p.duration;return {...p,id,a,b:duration};
+   const offset=p.offset??0;
+   if(!Number.isFinite(offset)||offset<0)throw Error('片段原始时间无效。');
+   const a=duration;duration+=p.duration;return {...p,offset,id,a,b:duration};
  });
  function trim(){
    for(const [i,e] of cache){
@@ -66,7 +69,7 @@ export function sequence(parts,rate=25){
  async function borrow(p){
    if(closed)throw Error('工程已关闭。');
    let entry=cache.get(p.id);
-   if(!entry)entry={refs:0,loading:source(p.visual,p.audio,{duration:p.duration,mute:p.mute})};
+   if(!entry)entry={refs:0,loading:source(p.visual,p.audio,{duration:p.duration+p.offset})};
    entry.refs++;cache.delete(p.id);cache.set(p.id,entry);trim();
    try{
      const src=await entry.loading;
@@ -77,11 +80,23 @@ export function sequence(parts,rate=25){
  return {parts:spans,borrow,fps:Number.isFinite(rate)&&rate>=1&&rate<=240?rate:25,w:0,h:0,duration,
    dispose(){closed=true;trim()}};
 }
+function dark(width){
+ const c=document.createElement('canvas');c.width=width||1280;c.height=Math.round(c.width*9/16);
+ c.getContext('2d',{alpha:false}).fillRect(0,0,c.width,c.height);return c;
+}
 export async function still(src,at,width){
+ const c=upper(src.mix,Math.min(at,src.duration-1e-7));
+ if(c){
+   const temp=await source(c.file,null,{mute:true});
+   try{return await rawStill(temp,Math.max(0,at-c.a+c.offset),width)}finally{temp.dispose()}
+ }
+ return src.mix?.hidden?dark(width):rawStill(src,at,width);
+}
+export async function rawStill(src,at,width){
  if(src.parts){
    const p=src.parts.find(p=>at<p.b-1e-7)||src.parts.at(-1);
    const lease=await src.borrow(p);
-   try{return await still(lease.src,Math.max(0,at-p.a),width)}finally{lease.release()}
+   try{return await still(lease.src,Math.max(0,at-p.a)+p.offset,width)}finally{lease.release()}
  }
  if(!src.vt){
    if(!width)return src.fixed;
@@ -100,7 +115,7 @@ async function* stream(media,a,b,picture){
  for(const p of spans){
    if(p.b<=a+1e-7||p.a>=b-1e-7)continue;
    if(!picture&&media.parts&&(p.mute||(!p.audio&&p.visual?.kind==='image')))continue;
-   const start=Math.max(a-p.a,0),end=Math.min(b,p.b)-p.a;
+   const origin=p.a-(p.offset||0),start=Math.max(a,p.a)-origin,end=Math.min(b,p.b)-origin;
    const lease=media.parts?await media.borrow(p):null,src=lease?.src||media;
    try{
      if(picture){
@@ -110,23 +125,52 @@ async function* stream(media,a,b,picture){
          for await(const item of out.canvases(Math.max(start,src.start),Math.min(end,src.videoEnd))){
            if(item.timestamp>=end-1e-7)break;
            sent=true;
-           yield {...item,timestamp:p.a+Math.max(item.timestamp,start)};
+           yield {...item,timestamp:origin+Math.max(item.timestamp,start)};
          }
        }
-       if(!sent)yield {canvas:await still(src,start),timestamp:p.a+start,duration:end-start};
+       if(!sent)yield {canvas:await rawStill(src,start),timestamp:origin+start,duration:end-start};
      }else if(src.at&&start<src.audioEnd){
        const stop=Math.min(end,src.audioEnd);
        for await(const v of new AudioBufferSink(src.at).buffers(start,stop)){
          if(v.timestamp>=stop)break;
-         yield {...v,timestamp:p.a+v.timestamp,lower:p.a+start,upper:p.a+stop};
+         yield {...v,timestamp:origin+v.timestamp,lower:origin+start,upper:origin+stop};
        }
      }
    }finally{lease?.release()}
  }
 }
 
-export async function thumbnail(src,at){
- const frame=await still(src,at,256);
+async function* pictureStream(src,a,b){
+ for(const s of views(src.mix,a,b)){
+   if(!s.clip){
+     if(src.mix?.hidden)yield {timestamp:s.a,duration:s.b-s.a,canvas:dark()};
+     else yield* stream(src,s.a,s.b,true);
+     continue;
+   }
+   const c=s.clip,origin=c.a-c.offset;
+   const clip=await source(c.file,null,{duration:c.offset+c.duration,mute:true});
+   try{
+     for await(const f of stream(clip,s.a-origin,s.b-origin,true))yield {...f,timestamp:origin+f.timestamp};
+   }finally{clip.dispose()}
+ }
+}
+async function* baseAudio(src,a,b){
+ for(const r of audible({silent:src.mix?.silent},a,b))yield* stream(src,r.a,r.b,false);
+}
+async function* extraAudio(t,a,b){
+ for(const c of t.clips){
+   if(c.mute||c.file.kind==='image'||end(c)<=a||c.a>=b)continue;
+   const origin=c.a-c.offset,start=Math.max(a,c.a)-origin,stop=Math.min(b,end(c))-origin;
+   const clip=await source(c.file.kind==='video'?c.file:null,c.file.kind==='audio'?c.file:null,{duration:c.duration+c.offset});
+   try{
+     for await(const f of stream(clip,start,stop,false)){
+       yield {...f,timestamp:origin+f.timestamp,lower:origin+f.lower,upper:origin+f.upper};
+     }
+   }finally{clip.dispose()}
+ }
+}
+export async function thumbnail(src,at,width=320,raw=false){
+ const frame=await (raw?rawStill:still)(src,at,width);
  if(frame.toDataURL)return frame.toDataURL('image/jpeg',.79);
  const b=await frame.convertToBlob({type:'image/jpeg',quality:.79});
  return await new Promise((ok,fail)=>{const reader=new FileReader();reader.onload=()=>ok(reader.result);reader.onerror=fail;reader.readAsDataURL(b)});
@@ -140,9 +184,14 @@ export function paint(canvas,frame){
 export class Deck{
  constructor(src,a,b){
   this.src=src;this.a=a;this.b=b;this.aborted=false;this.nodes=new Set();
-  this.frames=[];this.sound=[];this.startTime=null;this.endTime=null;
-  this.v=stream(src,a,b,true);
-  this.au=src.parts||src.at?stream(src,a,b,false):null;
+  this.frames=[];this.startTime=null;this.endTime=null;
+  this.v=pictureStream(src,a,b);
+  this.voices=[];
+  const voice=(iter,index)=>this.voices.push({iter,index,queue:[],busy:false});
+  if(src.parts||src.at)voice(baseAudio(src,a,b),-1);
+  src.mix?.tracks.forEach((t,i)=>{
+    if(t.clips.some(c=>!c.mute&&c.file.kind!=='image'&&end(c)>a&&c.a<b))voice(extraAudio(t,a,b),i);
+  });
   this.ready=this.prime();
   this.ready.catch(()=>{});
  }
@@ -155,19 +204,32 @@ export class Deck{
  }
  async videoStep(limit=3){
   while(!this.aborted&&this.v&&this.frames.length<limit){
-   const item=await this.v.next();
-   if(this.aborted)return;
+   const iter=this.v,item=await iter.next();
+   if(this.aborted||iter!==this.v)return;
    if(item.done||item.value.timestamp>=this.b-.000001){this.v=null;break}
    this.frames.push(item.value);
   }
  }
- async audioStep(until){
-  while(!this.aborted&&this.au&&(!this.sound.length||this.sound[this.sound.length-1].timestamp<until)){
-   const item=await this.au.next();
+ async pump(v,until){
+  while(!this.aborted&&v.iter&&(!v.queue.length||v.queue.at(-1).timestamp<until)){
+   const item=await v.iter.next();
    if(this.aborted)return;
-   if(item.done||item.value.timestamp>=this.b){this.au=null;break}
-   this.sound.push(item.value);
+   if(item.done||item.value.timestamp>=this.b){v.iter=null;break}
+   v.queue.push(item.value);
   }
+ }
+ async audioStep(until){await Promise.all(this.voices.map(v=>this.pump(v,until)))}
+ refreshVideo(at){
+   this.v?.return().catch(()=>{});this.v=pictureStream(this.src,at,this.b);
+   this.frames=[];this.lastEnd=0;this.queueVideo();
+ }
+ levels(initial=false){
+   const m=this.src.mix;
+   for(const v of this.voices)if(v.output){
+     const gain=audibleTrack(m,v.index<0?m:m.tracks[v.index])?1:0;
+     if(initial)v.output.gain.value=gain;
+     else v.output.gain.setTargetAtTime(gain,this.context.currentTime,.006);
+   }
  }
  queueVideo(){
   if(!this.v||this.busyV||this.aborted)return;
@@ -175,23 +237,27 @@ export class Deck{
   this.videoStep().catch(err=>this.failure=err).finally(()=>this.busyV=false);
  }
  queueAudio(until){
-  if(!this.au||this.busyA||this.aborted)return;
-  this.busyA=true;
-  this.audioStep(until).catch(err=>this.failure=err).finally(()=>this.busyA=false);
+  for(const v of this.voices){
+   if(!v.iter||v.busy||this.aborted||v.queue.at(-1)?.timestamp>=until)continue;
+   v.busy=true;
+   this.pump(v,until).catch(err=>this.failure=err).finally(()=>v.busy=false);
+  }
  }
- start(context,dest){
+ start(context,dest,when=context.currentTime+.028){
   this.context=context;this.dest=dest;
-  this.startTime=context.currentTime+.028;this.endTime=this.startTime+(this.b-this.a);
+  this.startTime=when;this.endTime=this.startTime+(this.b-this.a);
+  for(const v of this.voices){v.output=context.createGain();v.output.connect(dest)}
+  this.levels(true);
   this.schedule(this.a);
  }
  schedule(now){
-  while(this.sound.length&&this.sound[0].timestamp<now+.34){
-    const {buffer,timestamp,lower,upper}=this.sound.shift();
+  for(const {queue,output} of this.voices)while(queue.length&&queue[0].timestamp<now+.34){
+    const {buffer,timestamp,lower,upper}=queue.shift();
     const start=Math.max(timestamp,lower,this.a,this.context.currentTime-this.startTime+this.a);
     const stop=Math.min(timestamp+buffer.duration,upper,this.b);
     if(stop<=start)continue;
     const node=this.context.createBufferSource();
-    node.buffer=buffer;node.connect(this.dest);this.nodes.add(node);
+    node.buffer=buffer;node.connect(output);this.nodes.add(node);
     node.onended=()=>{node.disconnect();this.nodes.delete(node)};
     node.start(this.startTime+(start-this.a),Math.max(0,start-timestamp),stop-start);
     node.stop(this.startTime+(stop-this.a));
@@ -211,15 +277,15 @@ export class Deck{
  stop(){
   this.aborted=true;
   for(const n of this.nodes){try{n.stop();n.disconnect()}catch{}}
-  this.nodes.clear();this.v?.return().catch(()=>{});this.au?.return().catch(()=>{});
-  this.v=this.au=null;this.frames=[];this.sound=[];
+  this.nodes.clear();this.v?.return().catch(()=>{});for(const v of this.voices){v.iter?.return().catch(()=>{});v.queue=[];v.iter=null;v.output?.disconnect()}
+  this.v=null;this.frames=[];this.voices=[];
  }
 }
 function check(signal){if(signal?.aborted)throw Error('已取消分析')}
 export async function measureAudio(src,signal,progress){
  const bins=Math.ceil(src.duration*100);
  if(!src.at&&!src.parts)return new Uint8Array(bins);
- const hist=new Float32Array(bins),n=new Uint32Array(bins);
+ const hist=new Float32Array(bins),n=new Uint32Array(bins),peak=new Float32Array(bins);
 
  let prev=-1;
  for await(const {buffer,timestamp,lower,upper} of stream(src,0,src.duration,false)){
@@ -230,7 +296,7 @@ export async function measureAudio(src,signal,progress){
    const first=Math.max(0,Math.ceil((lower-timestamp)*rate)),last=Math.min(len,Math.ceil((upper-timestamp)*rate));
    for(let i=first;i<last;i++){
      const idx=Math.floor((timestamp+i/rate)*100+.000001);
-     if(idx>=0&&idx<bins){hist[idx]+=ch[i]*ch[i];n[idx]++}
+     if(idx>=0&&idx<bins){hist[idx]+=ch[i]*ch[i];n[idx]++;peak[idx]=Math.max(peak[idx],Math.abs(ch[i]))}
    }
   }
   const pct=Math.floor(100*timestamp/src.duration);
@@ -238,6 +304,7 @@ export async function measureAudio(src,signal,progress){
  }
  const db=new Uint8Array(bins);
  for(let i=0;i<bins;i++)if(n[i])db[i]=Math.max(0,Math.min(100,Math.round(100+10*Math.log10(hist[i]/n[i]+1e-10))));
+ db.amplitude=peak;
  return db;
 }
 function diff(a,b){
@@ -274,4 +341,21 @@ export async function measureVideo(src,signal,progress,fast=false){
    if(pct>prev){progress(pct);prev=pct;await new Promise(r=>setTimeout(r,0))}
  }
  return edges;
+}
+
+/** A bounded, zoom-dependent min/max envelope. Seek into only the visible region. */
+export async function detailEnvelope(src,a,b,count,signal){
+ const lo=new Float32Array(count),hi=new Float32Array(count),per=count/(b-a);
+ for await(const {buffer,timestamp,lower,upper} of stream(src,a,b,false)){
+  check(signal);
+  const rate=buffer.sampleRate,n=Math.min(buffer.length,Math.ceil((upper-timestamp)*rate));
+  for(let j=0;j<buffer.numberOfChannels;j++){
+   const ch=buffer.getChannelData(j);
+   for(let i=Math.max(0,Math.ceil((lower-timestamp)*rate));i<n;i++){
+    const k=Math.floor((timestamp-a+i/rate)*per);
+    if(k>=0&&k<count){const s=ch[i];if(s<lo[k])lo[k]=s;if(s>hi[k])hi[k]=s}
+   }
+  }
+ }
+ return {lo,hi,a,b,per};
 }
