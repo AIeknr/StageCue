@@ -26,11 +26,11 @@ async function shot(tag){fs.writeFileSync(path.join(folder,tag+'.png'),(await wi
 async function test(){
  await waitFor("document.getElementById('rootPath').textContent.length>0");
  await check("document.getElementById('lobby').hidden",false);
- await check("document.getElementById('homeBrand').textContent.trim()","响当当ProMax");
- await check("document.title","响当当ProMax");assert.equal(app.getName(),"响当当ProMax");
+ await check("document.getElementById('homeBrand').textContent.trim()","Xdd ProMax");
+ await check("document.title","Xdd ProMax");assert.equal(app.getName(),"Xdd ProMax");
  await shot('lobby');await click('homeSample');
  await waitFor("document.querySelector('#preview .ready')!==null",12000);
- await sleep(430);assert(win.getTitle().startsWith('响当当ProMax'));await shot('show');trace(await run("document.body.innerText.slice(0,260)"));
+ await sleep(430);assert(win.getTitle().startsWith('Xdd ProMax'));await shot('show');trace(await run("document.body.innerText.slice(0,260)"));
  await check("document.querySelector('#pgmFrame canvas').width",1280);
  await check("document.getElementById('devices').value",'');
  await click('power');await check('!!window.__popup',false);
@@ -97,12 +97,13 @@ async function test(){
  await click('filemenu');await run("document.querySelector('[data-act=open]').click()");
  await waitFor("document.querySelector('#program h2').textContent==='Test Scene'");trace('saved, reopened');
  await waitFor("!document.getElementById('projectName').textContent.startsWith('•')");
- dialog.showOpenDialog=async()=>({canceled:false,filePaths:[path.join(__dirname,'../docs/响当当ProMax-Markers.csv')]});
+ dialog.showOpenDialog=async()=>({canceled:false,filePaths:[path.join(__dirname,'../docs/Xdd ProMax-Markers.csv')]});
  await click('import');await click('movieTab');await click('reuse');await click('pick-marks');await click('ok');
  await waitFor("document.getElementById('ok')?.textContent.includes('载入')",15000);
  await click('ok');await waitFor("document.querySelector('#veil').hidden && document.querySelector('#program h2').textContent==='星空序幕'");
  await click('modeEdit');
  await run('window.dispatchEvent(new KeyboardEvent("keydown",{altKey:true,key:"ArrowDown"}))');
+ await waitFor("document.querySelector('.scene strong').textContent==='天使报信'");
  await check("document.querySelector('.scene strong').textContent","天使报信");
  await check("document.querySelectorAll('.scene strong')[1].textContent","星空序幕");
  await click('modeShow');await run("document.querySelectorAll('.scene')[0].click()");
@@ -110,7 +111,7 @@ async function test(){
  await key(' ');await waitFor("document.querySelector('#veil').hidden && document.querySelector('#program h2').textContent==='星空序幕'");
  await key('s');trace('CSV import + reorder + GO OK');
  await click('modeEdit');
- await run("for(let [k,v] of [['end','auto'],['outPoint','0.8']]){let e=document.getElementById(k);e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}))}");
+ await run("for(let [k,v] of [['end','auto'],['outPoint','11.8']]){let e=document.getElementById(k);e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}))}");
  await click('apply');await click('modeShow');
  await run("document.querySelectorAll('.scene')[1].click()");await key(' ');
  await waitFor("document.querySelector('#program h2').textContent==='伯利恒街道'");

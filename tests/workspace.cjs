@@ -32,7 +32,7 @@ async function test(){
  await until('!!document.querySelector("#rootPath").textContent');
  await dims(1440,875);
  await shot('welcome');
- dialog.showOpenDialog=async(_,o)=>({canceled:false,filePaths:[o.properties.includes('openDirectory')?root:o.title.includes('标记')?path.join(__dirname,'../docs/响当当ProMax-Markers.csv'):path.join(__dirname,'../app/assets/Christmas.mp4')]});
+ dialog.showOpenDialog=async(_,o)=>({canceled:false,filePaths:[o.properties.includes('openDirectory')?root:o.title.includes('标记')?path.join(__dirname,'../docs/Xdd ProMax-Markers.csv'):path.join(__dirname,'../app/assets/Christmas.mp4')]});
  await click('#homeNew');await click('#newRoot');await run('document.querySelector("#newName").value="排练场一"');await shot('new');await click('#ok');
  await until('!!document.querySelector("#pick-video")');
  const file=path.join(root,'排练场一','排练场一.stagecue');assert(JSON.parse(fs.readFileSync(file)).empty);
@@ -41,7 +41,7 @@ async function test(){
  await click('#ok');await until("document.getElementById('lobby').hidden");
  await until("document.querySelector('#projectName').textContent==='排练场一'");
  await until("document.querySelector('#veil').hidden");assert.equal(JSON.parse(fs.readFileSync(file)).scenes.length,6);await click('#save');await wait(230);
- await click('#filemenu');await click('[data-act=home]');await shot('recent');
+ await click('#filemenu');await click('[data-act=home]');await until('document.querySelector(".coverPhoto img")?.naturalWidth>0');await shot('recent');
  await click('[data-recent="0"]');await until("document.querySelector('#program h2')?.textContent==='星空序幕'&&document.querySelector('#lobby').hidden");
  console.log('CHECK create, empty re-open, import, save, recent OK');
  const show=['cues','program','preview','prompt','timeline','transport','music'],edit=['cues','playerBox','inspector','timeline'];

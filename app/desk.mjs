@@ -1,3 +1,5 @@
+import {recentCards} from './recent.mjs';
+import {clipEditor} from './clip-editor.mjs';
 import {following,stepTarget,mainAction,renderPad} from './transport.mjs';
 import {copyMix,serialize,checked,ripple,silence} from './mix.mjs';
 import {createTracks} from './layers.mjs';
@@ -36,14 +38,28 @@ const keys=shortcuts({$,esc,tip,modal,mac:host.mac});
 const layers=createTracks({$,esc,icon,modal,closeDialog,tip,fail,
  get:()=>({src:media,cues:scenes,t,edit:isEdit(),busy,project,phase}),bin:()=>bin,save,
  guard:()=>!busy&&isEdit()&&commit()&&protect(),
- apply:applyMix,seek:x=>seekPointer({clientX:x}),lock:v=>{busy=v}
+ apply:applyMix,editMaster:(...args)=>editor.edit(...args),seek:x=>seekPointer({clientX:x}),lock:v=>{busy=v}
 });
 const tracks=createTimeline({$,esc,layers,wheel:keys.wheel,get:()=>({src:media,cues:scenes,t,active:media&&active(),edit:isEdit(),wave,playing:phase==='playing'})});
-const scrubber=makeScrubber({read:still,display:frame=>paint(review,frame),nearby:tracks.proxyAt,valid:src=>isEdit()&&src===media&&phase==='paused'});
+const proxyImages=new Map();
+function scrubProxy(src,at,cue){
+ const current=tracks.proxyAt(src,at,cue);
+ if(current||!cue||src.mix?.hidden||src.mix?.tracks?.some(t=>t.kind==='video'))return current;
+ const cover=coverTime(cue),url=thumbnails.get(cover);
+ if(!url||Math.abs(cover-at)>2.5||at<cue.a||at>=cue.b)return null;
+ if(src.parts&&!src.parts.some(p=>at>=p.a&&at<p.b&&cover>=p.a&&cover<p.b))return null;
+ let img=proxyImages.get(url);
+ if(!img){
+   img=new Image();img.src=url;proxyImages.set(url,img);
+   if(proxyImages.size>20)proxyImages.delete(proxyImages.keys().next().value);
+ }
+ return img.complete&&img.naturalWidth?img:null;
+}
+const scrubber=makeScrubber({read:still,display:frame=>paint(review,frame),nearby:scrubProxy,valid:src=>isEdit()&&src===media&&phase==='paused'});
 const music=accompaniment({$,esc,icon,tip,fail,dirty,cues:()=>scenes,confirmRemoval,changed:musicChanged,
  addFiles:()=>bin.collect(()=>host.collect('music'),'music'),
  audio:async()=>{await initSound();return {ctx,master}}});
-const bin=makeBin({$,icon,esc,tip,fail,dirty,adopt,layers,assign:assignFx,addMusic:music.append,
+const bin=makeBin({$,icon,modal,esc,tip,fail,dirty,adopt,layers,assign:assignFx,addMusic:music.append,
  get:()=>({src:media,cues:scenes,effects,music:music.items()}),
  select:i=>{
    if(phase==='playing'||phase==='loading')return tip('请先暂停播放再定位。');
@@ -128,7 +144,7 @@ async function rewind(redo=false){
  const from=redo?redoList:undoList,to=redo?undoList:redoList;
  const prev=from.at(-1);if(!prev)return;
  const changed=materialRev!==prev.revision;
- if(changed&&showID)return tip('请先关闭投影再撤销主时间线插入。');
+ if(changed&&showID)return tip('请先关闭投影再撤销主时间线编辑。');
  busy=true;
  try{
   let src=media;
@@ -142,7 +158,7 @@ async function rewind(redo=false){
    thumbnails.clear();current=0;
   }
   media.mix=copyMix(prev.mix);thumbnails.clear();cancelPrime();
-  scenes=prev.cues;selected=prev.selected;formDirty=false;t=active().a;
+  bin.add(allFiles(media));scenes=prev.cues;selected=prev.selected;formDirty=false;t=active().a;
   if(changed){saved={id:active().id,position:t,state:'armed'};next=selected;paint(program,await still(media,t))}
   dirty();draw();seekFrame(t);reveal();updateThumbnails();
  }catch(e){fail(e)}finally{busy=false}
@@ -174,7 +190,7 @@ function exportTravel(){
  const inUse=[...new Set([...allFiles(media),...effects,...music.items()].filter(Boolean).map(f=>f.identity||f.key))];
  const extras=bin.items().filter(f=>!inUse.includes(f.identity||f.key));
  modal('打包演出工程',`<div class="exportIntro"><b>${esc(title)}</b><p>${scenes.length} 幕　·　${inUse.length} 份源文件　·　${effects.filter(Boolean).length} 个外部音效　·　${music.items().length} 首伴奏</p>
-  <p>复制完整源文件，保留缩略图、场次、台词、音效和伴奏列表，并逐个校验。请把生成的整个文件夹带到播放电脑，用 响当当ProMax 打开其中的工程。</p>
+  <p>复制完整源文件，保留缩略图、场次、台词、音效和伴奏列表，并逐个校验。请把生成的整个文件夹带到播放电脑，用 Xdd ProMax 打开其中的工程。</p>
   <label class="optional"><input type="checkbox" id="withUnused" ${extras.length?'':'disabled'}>同时携带素材箱中另外 ${extras.length} 份文件</label>
   <small>打包时会收齐各轨道素材。原工程与本机快捷键不变。</small></div>
   <div id="travelStatus" hidden><p id="travelPhase">准备复制…</p><progress max="100" value="0" id="travelPercent"></progress><button id="travelStop">停止打包</button></div>`,async()=>{
@@ -252,7 +268,7 @@ function screens(s){
  $('devices').innerHTML=s.items.length?s.items.map((d,i)=>`<option value="${esc(d.id)}">${esc(d.label)} · ${d.bounds.width}×${d.bounds.height}</option>`).join(''):'<option value="">未连接扩展屏</option>';
  if(showID)$('devices').value=showID;else if(s.items.some(x=>x.id===prev))$('devices').value=prev;
  $('devices').disabled=!!showID;
- if(prior&&!showID){if(!s.standby)overlay=outCanvas=null;blackout=cueBlack=false;tip('已撤下 响当当ProMax 输出窗口。')}
+ if(prior&&!showID){if(!s.standby)overlay=outCanvas=null;blackout=cueBlack=false;tip('已撤下 Xdd ProMax 输出窗口。')}
  $('power').classList.toggle('on',!!showID);
  $('power').title=showID?'关闭投影，交还下层画面':'接管选定的扩展屏';
  if(media){controls();if(!isEdit()){monitors();tick()}}
@@ -268,7 +284,7 @@ async function power(){
     const reuse=await host.arm(id,!!(outCanvas&&overlay&&!overlay.closed));
     if(!reuse)overlay=window.open('about:blank','StageCueOutput');
     if(!overlay)throw Error('无法建立大屏窗口。');
-    const doc=overlay.document;doc.title='响当当ProMax 投影';doc.documentElement.style.cssText='background:#000;overflow:hidden;cursor:none';
+    const doc=overlay.document;doc.title='Xdd ProMax 投影';doc.documentElement.style.cssText='background:#000;overflow:hidden;cursor:none';
     doc.body.style.cssText='margin:0;background:#000;overflow:hidden';
     if(!reuse)outCanvas=doc.createElement('canvas');
     outCanvas.style.cssText='display:block;width:100vw;height:100vh;object-fit:contain;background:#000';
@@ -808,11 +824,31 @@ function insert(){
    const [a,b]=gaps[+$('gapPick').value];change(()=>{const c=scene(a,b,uid());scenes.splice(++selected,0,c)});
  },'新增');
 }
-function move(id,to){
- if(!isEdit()||to>=scenes.length||to<0)return;
- const i=scenes.findIndex(c=>c.id===id);if(i===to||i<0)return;
- change(()=>{const [c]=scenes.splice(i,1);scenes.splice(to,0,c);selected=to});
-}
+const editor=clipEditor({$,modal,esc,fail,tip,
+ get:()=>({src:media,cues:scenes,wave,edit:isEdit()}),
+ ready:()=>isEdit()&&!busy&&protect()&&commit(),
+ async apply(result,message){
+  if(!isEdit()||busy||!protect())return false;
+  const {parts,cues,index,mix}=result;
+  const nextMedia=sequence(parts,media.fps);
+  nextMedia.mix=mix;
+  busy=true;
+  const before=media;
+  try{
+    const frame=await still(nextMedia,cues[index].a);
+    if(media!==before||!isEdit()||showID||phase==='playing')return false;
+    history();cancelRun();cancelPrime();
+    media=nextMedia;materialRev=++revisionId;before.dispose();
+    scenes=cues;defaults=scenes.map(copy);wave=result.wave;
+    current=selected=next=index;t=active().a;phase='paused';formDirty=false;
+    saved={id:active().id,position:t,state:'armed'};previewCursor=null;
+    thumbnails.clear();paint(review,frame);paint(program,frame);
+    draw();reveal();updateThumbnails();tip(message+'，Ctrl / ⌘ + Z 可撤销。');return true;
+  }catch(e){fail(e);return false}
+  finally{if(media!==nextMedia)nextMedia.dispose();busy=false}
+ }});
+const move=editor.move;
+$('trimMaster').onclick=()=>editor.edit(selected);
 function seekPointer(e,drag=false){
  if(busy||!media||!$('veil').hidden||layout.active())return;
  const lane=$('lane').getBoundingClientRect();
@@ -956,6 +992,8 @@ async function openProject(demo=false,recentFile=null){
    if(!media&&!inHome())modal('素材无法载入','<p>'+esc(e.message)+'</p>',()=>{closeDialog();importPanel();return false},'选择其他素材');
  }finally{busy=false}
 }
+let trayReady=false;
+host.trayReady().then(v=>{trayReady=v});
 function fileMenu(){
  modal('演出文件',`<div class="tiles">
   <button data-act="home">${icon('folder')}工程目录</button>
@@ -968,6 +1006,7 @@ function fileMenu(){
   <button data-act="keys">${icon('gear')}快捷键设置</button>
   <button data-act="export">${icon('flag')}导出标记 CSV</button>
   <button data-act="demo">${icon('reset')}载入示例</button>
+  ${trayReady?'<button data-act="background">'+icon('monitor')+'后台运行</button>':''}
   <button data-act="rename">${icon('edit')}修改演出名称</button>
   </div>${project?'<button id="revealProject">在文件夹中显示工程</button>':''}<p>${media?.parts?'多素材序列　'+media.parts.length+' 个片段 · '+allFiles(media).length+' 个文件':'视频　'+esc(media?.video?.name||'无画面')+'<br>音频　'+esc(media?.audio?.name||(media?.at?'视频内嵌音轨':'无声视频'))}<br>新导入的素材默认复制到工程 Media 目录。换电脑可用“打包演出工程”。</p>`);
  if($('revealProject'))$('revealProject').onclick=()=>host.reveal(project.token);
@@ -1018,6 +1057,7 @@ function menu(code){
  if(code==='power'&&showID){power();return}
  if(!$('veil').hidden||busy)return;
  if(code==='home')return home();
+ if(code==='background')return host.background();
  if(code==='new'){if(protect())confirmReplace(makeProject);return}
  if(code==='open'||code==='demo'){if(protect())confirmReplace(()=>openProject(code==='demo'));return}
  if(inHome())return;
@@ -1026,7 +1066,7 @@ function menu(code){
  ({travel:exportTravel,check:checkTravel,keys:keys.open,save,saveAs:()=>save(true),export:exportMarks,rename,power})[code]?.();
 }
 function help(){
- modal('响当当ProMax　现场操作',`<p><strong>导入</strong>　单个素材和文件夹选「基础素材」，同名音频自动与画面配对。长视频或整场音轨选「解析成品」，先试听切点，可勾选相邻片段合并，确认后载入。</p>
+ modal('Xdd ProMax　现场操作 · 2.7.0',`<p><strong>剪辑</strong>　拖动画面或左侧场次可同步排序。拖动两端裁剪，拖动时间尺或波形预览。右键可剪掉整幕。双击左上角标志返回工程目录。</p><p><strong>后台</strong>　在演出文件里选择后台运行。托盘或菜单栏可以重新打开窗口、撤下投影或退出。</p><p><strong>导入</strong>　单个素材和文件夹选「基础素材」，同名音频自动与画面配对。长视频或整场音轨选「解析成品」，先试听切点，可勾选相邻片段合并，确认后载入。</p>
  <p><strong>布局</strong>　点右上布局，拖面板到另一面板边缘自动吸附，拖到中心互换。拉动分隔线调尺寸。编辑和演出分别记忆布局。</p>
  <p><strong>时间线</strong>　按住 ⌘ / Ctrl 或 ⌥ / Alt 滚轮缩放，普通滚轮平移。点击倍数适配全片。右上齿轮可切换按键方案。素材箱可以定位、拖入和管理未添加文件。</p>
  <p><strong>轨道</strong>　点左侧“添加轨道”选择视频或音频。轨道头的 M 静音，S 独奏，眼睛显示或隐藏画面。点击轨号可移除轨道，点击 ＋ 在指针位置加入文件。右击片段分离或静音。多轨时滚轮上下滚动，Shift 加滚轮横向平移。</p>
@@ -1079,16 +1119,22 @@ function scrubTick(){
 lane.onpointerdown=e=>{
  if(!isEdit()||!media||busy||e.button!==0||!e.isPrimary||layout.active()||e.target.closest('.layerClip'))return;
  e.preventDefault();document.activeElement?.blur?.();
+ if(editor.begin(e))return;
  cancelRun();phase='paused';lane.classList.add('scrubbing');
  draggingTime={x:e.clientX,id:e.pointerId,rev};lane.setPointerCapture(e.pointerId);
  scrubTick();
 };
 lane.onpointermove=e=>{
+ if(editor.motion(e))return;
  if(!draggingTime||e.pointerId!==draggingTime.id)return;
  draggingTime.x=e.clientX;
  if(!dragMove)dragMove=requestAnimationFrame(scrubTick);
 };
 function endDrag(e){
+ if(editor.active()){
+    if(!editor.end(e))seekPointer(e);
+    return;
+ }
  const d=draggingTime;if(!d||e.pointerId!==d.id)return;
  cancelAnimationFrame(dragMove);dragMove=0;draggingTime=null;
  lane.classList.remove('scrubbing');scrubber.cancel();
@@ -1148,15 +1194,21 @@ function leaveHome(){
  document.querySelector('header').inert=$('workspace').inert=false;
  $('desk').classList.remove('welcome');layout.refresh();
 }
-function rows(recent){
- $('projectCount').textContent=recent.length?recent.length+' 个工程':'';
- $('recentList').innerHTML=recent.length?recent.map((p,i)=>{
-    const date=new Date(p.at);
-    return `<div class="recentRow flex"><button data-recent="${i}" title="${esc(p.file)}">${icon('tracks')}<span><strong>${esc(p.name)}</strong><small>${esc(p.file)}</small></span><time>${date.getFullYear()}/${fmt(date.getMonth()+1)}/${fmt(date.getDate())}　${fmt(date.getHours())}:${fmt(date.getMinutes())}</time></button><button class="forget" data-forget="${i}" title="仅从最近列表移除">${icon('close')}</button></div>`
- }).join(''):'<div class="recentEmpty">'+icon('clock')+'<span>还没有最近工程。打开或保存的工程会显示在这里。</span></div>';
- document.querySelectorAll('[data-recent]').forEach(b=>b.onclick=()=>{if(!busy)confirmReplace(()=>openProject(false,recent[+b.dataset.recent].file))});
- document.querySelectorAll('[data-forget]').forEach(b=>b.onclick=async()=>rows(await host.forget(recent[+b.dataset.forget].file)));
-}
+$('appBrand').ondblclick=()=>{
+ if(!isEdit()||busy||!$('veil').hidden||!protect()||!commit())return;
+ modal('返回工程选择页面？',project?'<p>将保存当前修改并停止伴奏和临时音效。可从首页返回当前工程。</p>':'<p>暂未保存到磁盘。可从首页返回当前编排，打开其他工程前请先保存。</p>',async()=>{
+  if(project&&mod&&!await flush())return false;
+  closeDialog();await home();return false;
+ },'返回工程目录');
+};
+const rows=recentCards({$,icon,esc,visible:inHome,available:file=>{
+ if(!media||!scenes.length||file!==project?.file)return;
+ const first=scenes[0],pos=coverTime(first);
+ const part=media.parts?.find(p=>pos>=p.a&&pos<p.b);
+ return (part?.visual||media.video)&&thumbnails.get(pos);
+},open:file=>{
+ if(!busy)confirmReplace(()=>openProject(false,file));
+}});
 async function home(){
  if(!protect()||busy)return;
  if(project&&mod&&!await flush())return;

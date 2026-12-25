@@ -135,7 +135,8 @@ export function createTimeline({$,get,esc,wheel,layers}){
    const title=esc(c.name)+'　'+tc(c.a,src.fps)+' – '+tc(c.b,src.fps);
    out+=`<div class="clip ${w<70?'micro':''} ${c.id===active.id?'selected':''}" data-index="${i}" title="${title}" style="left:${x}px;width:${Math.max(1,w)}px;--color:${c.color}">
     <span class="mark"></span><span class="mark out"></span>
-    <div class="mov"><div class="assetCap" style="margin-left:${l-x}px"><strong>${fmt(i+1)}</strong><span>${esc(c.name)}</span></div>${filmVisible?'<div class="film">'+strip+'</div>':''}</div>
+    ${edit&&w>=30?'<span data-trim="a" title="拖动裁掉开头"></span><span data-trim="b" title="拖动裁掉结尾"></span>':''}
+    <div class="mov" ${edit?'title="拖动画面调换场次 · 拖动两端裁剪 · 在波形或标尺上拖动预览"':''}><div class="assetCap" style="margin-left:${l-x}px"><strong>${fmt(i+1)}</strong><span>${esc(c.name)}</span></div>${filmVisible?'<div class="film">'+strip+'</div>':''}</div>
     <div class="wav"><canvas width="${Math.ceil(visible*Math.min(2,devicePixelRatio||1))}" height="${Math.max(16,Math.round(clipH*.8))}" style="left:${l-x}px;width:${visible}px"></canvas></div>
    </div>`;
    waves.push([l/pp,r/pp]);

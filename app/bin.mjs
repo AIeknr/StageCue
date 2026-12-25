@@ -3,7 +3,7 @@ import {fmt,short} from './model.mjs';
 import {pair,fromBank,insertParts} from './assembly.mjs';
 const key=f=>f?.identity||f?.key;
 const label={video:'视频',image:'图片',audio:'音频'};
-export function makeBin({$,esc,icon,tip,fail,get,dirty,select,install,assign,addMusic,adopt,layers,protect}){
+export function makeBin({$,modal,esc,icon,tip,fail,get,dirty,select,install,assign,addMusic,adopt,layers,protect}){
  let files=[],picked=null,open=false,working=false,readVersion=0;
  const cover=new Map(),pane=$('mediaBin');
  function add(list){
@@ -23,6 +23,7 @@ export function makeBin({$,esc,icon,tip,fail,get,dirty,select,install,assign,add
   const byTime=cues.map((c,i)=>({...c,i})).sort((a,b)=>a.a-b.a);
   let first=0;
   for(const s of spans){
+    for(const f of [s.visual,s.audio])if(f)ensure(f).master=true;
     while(first<byTime.length&&byTime[first].b<=s.a+1e-7)first++;
     for(let i=first;i<byTime.length&&byTime[i].a<s.b-1e-7;i++){
       for(const f of [s.visual,s.audio])if(f)ensure(f).cue.add(byTime[i].i);
@@ -53,11 +54,12 @@ export function makeBin({$,esc,icon,tip,fail,get,dirty,select,install,assign,add
    if(!open||!get().src)return;
    const serial=++readVersion,us=used(),search=$('binSearch').value.trim().toLowerCase(),filter=$('binFilter').value;
    const rows=files.filter(f=>(!search||f.name.toLowerCase().includes(search))&&(filter==='all'||(filter==='used'?us.has(key(f)):!us.has(key(f)))));
+   $('binClean').disabled=!files.some(f=>!us.has(key(f)));
    const old=$('mediaRows').scrollTop;
    $('binCount').textContent=files.length+' 项 · '+files.filter(f=>!us.has(key(f))).length+' 未添加';
    $('mediaRows').innerHTML=rows.map(f=>{
      const row=us.get(key(f)),ids=[...row?.cue||[]].sort((a,b)=>a-b),fx=row?.fx||[],songs=row?.music||[];
-     const tag=ids.length?'时间线 '+ids.length+' 处':fx.length?'音效 '+fx.map(x=>x+1).join(' / '):songs.length?'伴奏 '+fmt(songs[0]+1):row?.layers?[...row.layers].join(' / '):'未添加';
+     const tag=ids.length?'时间线 '+ids.length+' 处':fx.length?'音效 '+fx.map(x=>x+1).join(' / '):songs.length?'伴奏 '+fmt(songs[0]+1):row?.layers?[...row.layers].join(' / '):row?.master?'主轨素材':'未添加';
      return `<div class="binCard" draggable="true" data-key="${f.key}" title="${esc(f.name)}">
       <div class="binPic">${icon(f.kind==='audio'?'sound':f.kind==='image'?'monitor':'video')}</div>
       <div class="binMeta"><b>${esc(f.name)}</b><small>${label[f.kind]} <span class="binLen"></span></small></div>
@@ -87,6 +89,22 @@ export function makeBin({$,esc,icon,tip,fail,get,dirty,select,install,assign,add
  function locate(i){toggle(false);select(i)}
  $('binToggle').onclick=()=>toggle();$('binClose').onclick=()=>toggle(false);
  $('binSearch').oninput=refresh;$('binFilter').onchange=refresh;
+ $('binClean').onclick=()=>{
+   if(working||!protect())return;
+   const refs=used(),pending=files.filter(f=>!refs.has(key(f)));
+   if(!pending.length)return tip('没有未使用的素材。');
+   const original=get().src;
+   modal('清理未使用素材',`<p>将从整个素材箱移除以下 ${pending.length} 项。时间线、附加轨道、临时音效和伴奏引用的文件都会保留。</p>
+   <ul class="cleanupList">${pending.map(f=>'<li>'+esc(f.name)+'</li>').join('')}</ul>
+   <p>仅移除工程引用，不删除原文件或工程目录中的副本。</p>`,()=>{
+     if(working||original!==get().src||!protect())return false;
+     const live=used(),drop=new Set(pending.filter(f=>files.includes(f)&&!live.has(key(f))));
+     files=files.filter(f=>!drop.has(f));
+     for(const item of drop)cover.delete(key(item));
+     if(drop.size)dirty();
+     refresh();tip('已从素材箱移除 '+drop.size+' 项，磁盘文件已保留。');
+   },'移除 '+pending.length+' 项');
+ };
  $('binFiles').onclick=()=>collect(()=>host.collect('files'),'bin');
  $('binFolder').onclick=()=>collect(()=>host.collect('directory'),'bin');
  $('mediaRows').onclick=e=>{

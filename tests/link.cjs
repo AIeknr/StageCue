@@ -41,7 +41,7 @@ async function test(){
    const t=o.title;
    if(t.includes("伴奏"))return {canceled:false,filePaths:imports++?[song2]:[song1]};
    if(t.includes('链接'))throw Error('unexpected relink '+t);
-   const f=t.includes('工程存放')?root:t.includes('演出包')?dest:t.includes('标记')?path.resolve(__dirname,'../docs/响当当ProMax-Markers.csv'):t.includes('音轨素材')?path.join(origin,'侧幕.wav'):t.includes('视频或图片')?path.join(origin,'插入画面.jpg'):t.includes('视频')?original:open;
+   const f=t.includes('工程存放')?root:t.includes('演出包')?dest:t.includes('标记')?path.resolve(__dirname,'../docs/Xdd ProMax-Markers.csv'):t.includes('音轨素材')?path.join(origin,'侧幕.wav'):t.includes('视频或图片')?path.join(origin,'插入画面.jpg'):t.includes('视频')?original:open;
    return {canceled:false,filePaths:[f]};
  };
  await click('#homeNew');await click('#newRoot');await set('#newName','排练');await click('#ok');

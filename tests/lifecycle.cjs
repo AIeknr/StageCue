@@ -43,6 +43,8 @@ async function test(){
  };
  dialog.showMessageBoxSync=()=>{errors.push('unexpected save prompt');return 1};
  await click('#homeNew');await click('#newRoot');await set('#newName','交接');await click('#ok');
+ // Project creation and the catalog refresh finish asynchronously before the import panel appears.
+ await until("!!document.querySelector('#addFolder:enabled')");
  await click('#addFolder');await until("document.querySelector('#intakeProgress').hidden");
  await click('#ok');await until('document.getElementById("veil").hidden&&document.getElementById("lobby").hidden');
  assert.equal(read().media.parts.length,2);

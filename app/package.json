@@ -1,9 +1,10 @@
 {
   "name": "stagecue",
-  "productName": "响当当ProMax",
-  "version": "2.6.0",
-  "description": "响当当ProMax 剧场播控",
+  "productName": "Xdd ProMax",
+  "version": "2.7.0",
+  "description": "Xdd ProMax 剧场播控",
   "main": "main.cjs",
-  "author": "响当当ProMax",
+  "author": "Xdd ProMax",
+  "license": "SEE LICENSE IN LICENSE",
   "private": true
 }

@@ -1,13 +1,14 @@
 'use strict';
-const {app,BrowserWindow,Menu,dialog,ipcMain,screen,powerSaveBlocker,globalShortcut,shell,session}=require('electron');
+const {app,BrowserWindow,Tray,nativeImage,Menu,dialog,ipcMain,screen,powerSaveBlocker,globalShortcut,shell,session}=require('electron');
 const path=require('node:path'),fs=require('node:fs'),fsp=fs.promises,{randomUUID}=require('node:crypto');
 const isMac=process.platform==='darwin';
 const productName=require('./package.json').productName;
 app.setName(productName);
 // Preserve the deployed profile path on upgraded machines. Never move or overwrite an existing profile.
 if(app.isPackaged){
- const previous=path.join(app.getPath('appData'),'StageCue');
- if(fs.statSync(previous,{throwIfNoEntry:false})?.isDirectory()){
+ const previous=['StageCue','响当当ProMax'].map(x=>path.join(app.getPath('appData'),x))
+   .find(f=>fs.statSync(f,{throwIfNoEntry:false})?.isDirectory());
+ if(previous&&!fs.existsSync(path.join(app.getPath('userData'),'projects-v21.json'))){
    app.setPath('userData',previous);
    app.setPath('sessionData',previous);
  }
@@ -207,6 +208,7 @@ handle('adopt',async(keys,token)=>{
 });
 const stamps=new Map();
 async function stamp(file){const st=await fsp.stat(file,{bigint:true});return [st.ino,st.mtimeNs,st.size].join('/')}
+require('./recent.cjs')({handle,catalog,stamp,textFile,resolveRef});
 handle('open',async recent=>{
  const file=await catalog.select(recent);
  if(!file)return null;
@@ -291,7 +293,7 @@ handle('save',async doc=>{
  return project;
 });
 function formatProject(doc,ref){
- const data={version:2,editor:'2.6.0',name:doc.name,media:{video:ref(doc.video),audio:ref(doc.audio),effects:doc.effects.map(ref),fxPrefs:doc.fxPrefs},scenes:doc.scenes,wave:doc.wave};
+ const data={version:2,editor:'2.7.0',name:doc.name,media:{video:ref(doc.video),audio:ref(doc.audio),effects:doc.effects.map(ref),fxPrefs:doc.fxPrefs},scenes:doc.scenes,wave:doc.wave};
  if(doc.mix)data.media.mix={hidden:!!doc.mix.hidden,solo:!!doc.mix.solo,mute:!!doc.mix.mute,silent:doc.mix.silent,tracks:doc.mix.tracks.map(t=>({
    kind:t.kind,solo:!!t.solo,hidden:t.hidden,mute:t.mute,clips:t.clips.map(c=>({a:c.a,duration:c.duration,offset:c.offset,mute:c.mute,sourceDuration:c.sourceDuration,kind:entries.get(c.key)?.kind,file:ref(c.key)}))
  }))};
@@ -381,12 +383,14 @@ function create(){
    w.webContents.on('render-process-gone',()=>{if(stage===w)withdraw()});
    w.on('closed',()=>{if(stage===w){stage=null;withdraw()}});
  });
+ const tray=require('./tray.cjs')({app,Tray,Menu,nativeImage,win:main,icon:path.join(ASSETS,'StageCue.png'),name:productName,handle,withdraw,active:()=>showID});
  main.once('ready-to-show',()=>main.show());
  main.on('move',checkScreens);
  main.on('resize',checkScreens);
  main.webContents.on('render-process-gone',()=>{withdraw();clearFiles();if(available(main))dialog.showErrorBox(productName,'播控进程已退出，已撤下输出窗口。请重启应用。')});
  main.on('close',e=>{
   if(modalClose)return;
+  if(!bypass&&!waitingForSave&&tray.hide()){e.preventDefault();return}
   if(extraction.active()){e.preventDefault();emit('advice','请等音频分离结束或取消后再关闭。');return}
   if(modified&&!waitingForSave&&!bypass&&main.webContents.getURL()){
     e.preventDefault();waitingForSave=true;emit('flush');

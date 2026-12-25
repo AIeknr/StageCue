@@ -1,18 +1,33 @@
-# 响当当ProMax
+# Xdd ProMax
 
-响当当ProMax（原 StageCue）是面向话剧排练和现场演出的离线播控软件。导入一段剪好的视频，标出每一幕的起止位置。演出时按空格切幕，画面到停点自动定格，独立伴奏可以跨幕继续播放。
+Xdd ProMax（响当当ProMax，原 StageCue）是面向话剧排练和现场演出的离线播控软件。导入一段剪好的视频，标出每一幕的起止位置。演出时按空格切幕，画面到停点自动定格，独立伴奏可以跨幕继续播放。
 
-**当前版本 2.6.0 · 实机测试版**　[下载桌面程序](https://github.com/AIeknr/StageCue/releases) · [操作指南](docs/响当当ProMax-Guide.txt) · [六幕标记模板](docs/响当当ProMax-Markers.csv) · [版本更新记录](#版本更新记录)
+**当前版本 v2.7.0**　[发布说明](https://github.com/AIeknr/StageCue/releases/tag/v2.7.0) · [操作指南](docs/Xdd%20ProMax-Guide.txt) · [六幕标记模板](docs/Xdd%20ProMax-Markers.csv) · [版本更新记录](#版本更新记录) · [MITNC-1.0](LICENSE)
 
-| 电脑 | 选择的压缩包 | 解压后运行 |
+## 下载与安装
+
+| 电脑 | 下载 v2.7.0 | 解压后运行 |
 | --- | --- | --- |
-| Windows 10 / 11，64 位 | `Windows-x64.zip` 结尾 | 保留整个文件夹，双击 `响当当ProMax.exe` |
-| macOS 13 及以上，M 系列芯片 | `macOS-AppleSilicon.zip` 结尾 | 将 `响当当ProMax.app` 拖入“应用程序” |
-| macOS 13 及以上，Intel 处理器 | `macOS-Intel.zip` 结尾 | 将 `响当当ProMax.app` 拖入“应用程序” |
+| Windows 10 / 11，64 位 | [Windows x64](https://github.com/AIeknr/StageCue/releases/download/v2.7.0/Xdd-ProMax-2.7.0-Windows-x64.zip) | 保留整个文件夹，双击 `Xdd ProMax.exe` |
+| macOS 13 及以上，M 系列芯片 | [Mac 版 · Apple Silicon](https://github.com/AIeknr/StageCue/releases/download/v2.7.0/Xdd-ProMax-2.7.0-macOS-AppleSilicon.zip) | 将 `Xdd ProMax.app` 拖入“应用程序” |
+| macOS 13 及以上，Intel 处理器 | [Mac 版 · Intel](https://github.com/AIeknr/StageCue/releases/download/v2.7.0/Xdd-ProMax-2.7.0-macOS-Intel.zip) | 将 `Xdd ProMax.app` 拖入“应用程序” |
 
-下载后可用 [SHA-256 校验清单](docs/SHA256SUMS.txt) 核对文件。Windows 包未做发布者签名，Mac 包为本地临时签名，未经 Apple 公证。正式演出前请在现场电脑上复验双屏切换、音频输出和备用投影恢复。
+可用 [SHA-256 校验清单](docs/SHA256SUMS.txt) 核对下载文件。升级前请备份 `.stagecue` 工程，编辑机和演出机建议使用同一版本。Windows 程序未做发布者签名，Mac 应用使用本地临时签名，未经 Apple 公证。正式演出前，请在现场电脑上复验托盘操作、双屏切换和音频输出。
 
 ## 版本更新记录
+
+### 2.7.0 · 2026-12-25
+
+- Windows 主程序改为 `Xdd ProMax.exe`，Mac 应用改为 `Xdd ProMax.app`，继续使用 `.stagecue` 工程。
+- 首页最近工程显示首幕缩略图，纯音频工程使用波形。编辑时双击左上角标志，确认后返回工程目录。
+- 素材箱可以批量清理未使用项。确认前显示名单，只移除项目引用，磁盘文件与工程副本均保留。
+- 拖动场次列表或主轨画面，时间线与演出顺序同步重排。附加轨道、静音区间、封面和提示一起移动。拖动波形或标尺仍可预览。
+- 拖动两端或输入时间码裁剪。右键“剪掉整幕并合拢”会缩短时间线，原有“移除”只去掉标记。均支持撤销与重做。
+- 从“演出文件”选择“后台运行”。可在托盘或 Mac 菜单栏选择关闭窗口后留在后台、恢复主窗口、撤下投影或退出。
+- 项目采用 [MITNC-1.0](LICENSE)，参照 [the-shop/mitnc](https://github.com/the-shop/mitnc)。随附的第三方组件保留原有许可。
+
+![工程目录](docs/Xdd-ProMax-Home.png)
+![编辑与裁剪](docs/Xdd-ProMax-Editor.png)
 
 ### 2.6.0 · 2026-12-24
 
@@ -93,7 +108,7 @@
 
 - 使用“演出文件 → 打包演出工程”（⌘ / Ctrl + Shift + E），换电脑时请复制完整导出目录。导出保留完整源文件、独立音轨、伴奏和音效，可选携带剩余素材。未演出的源片内容也会随包复制。打包过程中会验证文件内容，出错或取消时清理临时目录。
 - 整个目录一起复制。在播放机用同版本打开其中的 .stagecue，点“演出文件 → 校验演出包素材”。确认相对路径独立可用、同名素材正确、手选缩略图与 GO 入点互不影响。校验基于打包时的素材清单，不涵盖之后的修改。修改后应重新打包。
-- 播放电脑需要单独安装对应系统的程序。布局、按键方案和硬件设置属于本机。第一次排练先断开原素材盘，逐幕抽查首尾，核对独立音轨、备用素材和 1–4 音效。再接真实大屏复验投影交还。Windows 测试包未做发布者签名，Mac 测试包为临时签名且未公证。
+- 播放电脑需要单独安装对应系统的程序。布局、按键方案和硬件设置属于本机。第一次排练先断开原素材盘，逐幕抽查首尾，核对独立音轨、备用素材和 1–4 音效。再接真实大屏复验投影交还。Windows 包未做发布者签名，Mac 包为临时签名且未公证。
 
 ## 开发与打包
 
@@ -116,15 +131,15 @@ npm run build:mac-intel
 node tests/asar.mjs
 ```
 
-打包脚本只构建应用目录。Mac 本地测试包在打包完成后使用 apple-codesign 0.29.0 对内外层可执行文件做 ad hoc 签名，两个架构分别执行。实际发布需要自己的开发者身份及发布流程。
+打包脚本只构建应用目录。本次发布的 Mac 包在打包完成后使用 apple-codesign 0.29.0 对内外层可执行文件做 ad hoc 签名，两个架构分别执行。要使用 Developer ID 签名并公证，需另行配置开发者身份。
 
 ```sh
-rcodesign sign dist/响当当ProMax-darwin-arm64/响当当ProMax.app
-rcodesign sign dist/响当当ProMax-darwin-x64/响当当ProMax.app
+rcodesign sign "dist/Xdd ProMax-darwin-arm64/Xdd ProMax.app"
+rcodesign sign "dist/Xdd ProMax-darwin-x64/Xdd ProMax.app"
 python3 tests/integrity.py dist
 ```
 
-归档前把操作说明、标记模板和 app/vendor/Mediabunny-LICENSE 复制到应用旁边。保留 Electron 原有许可。macOS 归档需保留执行权限和框架符号链接，例如使用 ditto，或在应用所在目录运行 zip -r -y。Windows 整个输出目录一起归档。
+打包脚本会将仓库根目录的 MITNC-1.0 许可证复制到应用旁边，文件名为 `Xdd-ProMax-LICENSE.txt`。归档前将操作指南、标记模板和 `app/vendor/Mediabunny-LICENSE` 放在同一目录，并将 `native/headers/LICENSE` 复制为 `Node-API-Headers-LICENSE`。保留 Electron 原有许可。macOS 归档需保留执行权限和框架符号链接，例如使用 ditto，或在应用所在目录运行 zip -r -y。Windows 整个输出目录一起归档。
 
 ## 代码结构
 
@@ -139,16 +154,21 @@ python3 tests/integrity.py dist
 - `app/assembly.mjs` 负责配对、序列组装、追加、分幕和合并。`app/review.mjs` 提供分析复核、试播和撤销。应用复用原片时间区间，合并不会重编码。
 - `app/media.mjs` 通过 Mediabunny 和 WebCodecs 解码。以 Web Audio 时间为播放基准，限制每个缓冲块的起止时间，逐帧更新画布并预载下一幕。长音轨以 10 毫秒区间累加能量，长视频逐帧或每秒 5 次采样，比较 32 × 18 的画面差异和直方图，排除短闪光。混排序列按需打开媒体并回收闲置解码器。
 - `app/timeline.mjs` 根据可见区异步抽帧并绘制波形。宽范围读取峰值概览，放大后在当前范围从音源生成正负极值。`app/keys.mjs` 负责分方案键位与冲突检查，`app/marker.mjs` 为分析页和编辑页提供相同的场次窗口。
-- `app/bin.mjs` 负责素材箱、文件拖放和使用位置，`app/travel.cjs` 处理目录打包、相对路径、重名处理、校验与取消。版本 2.3 新增场次 cover、片段 offset、media.bin 与 media.fxPrefs。项目结构保留 version 2，另存 editor 版本号。建议使用 2.5 打开带伴奏的工程。
+- `app/bin.mjs` 负责素材箱、文件拖放和使用位置，`app/travel.cjs` 处理目录打包、相对路径、重名处理、校验与取消。版本 2.3 新增场次 cover、片段 offset、media.bin 与 media.fxPrefs。项目结构保留 version 2，另存 editor 版本号。含场次伴奏与多轨剪辑的工程建议用 2.7.0 打开。
 - `app/music.mjs` 以单独的 Deck 和增益节点播放伴奏，接入总音量。`media.music` 保存曲目引用、时长、音量和播放方式。`app/scrub.mjs` 为拖动预览合并待解码的位置，`app/time-lock.mjs` 在确认时间字段后重新锁定。
-- `app/model.mjs` 处理换景边界、声音区间、时间码、标记导入导出与范围校验。每幕使用左闭右开的时间区间。排序只改变提示单，原片位置不变。
+- `app/model.mjs` 处理换景边界、声音区间、时间码、标记导入导出与范围校验。每幕使用左闭右开的时间区间。
+- `app/clip-editor.mjs` 和 `app/splice.mjs` 负责拖动重排、裁剪与整幕移除。场次顺序与时间线同步变化，原始素材不变。
+- `app/recent.cjs` 和 `app/recent.mjs` 负责最近工程的封面缓存与显示。`app/tray.cjs` 负责托盘菜单、后台运行和窗口恢复。
 - `app/assets` 内含示例视频、对应测试音频、音效及图标。`app/sample.mjs` 定义示例标记。
 - `third-party/mediabunny` 提供 Mediabunny 1.66.8 的源文件和许可。`app/vendor/media.mjs` 为该包未修改的浏览器压缩版。
 
 ## 回归检查
 
+`tests/v27.mjs` 覆盖重排、剪辑、跨幕音轨、逆序旧工程和托盘控制逻辑。`tests/editor.cjs` 在 Electron 窗口中验证素材清理、列表和画面拖动、裁剪、撤销、工程首页与缓存。系统托盘的原生交互仍需在 Windows 和 macOS 分别核对。
+
 ```sh
 npm test
+npx --yes electron@45.8.2 tests/editor.cjs
 npx --yes electron@45.8.2 tests/desktop.cjs
 npx --yes electron@45.8.2 tests/live.cjs
 npx --yes electron@45.8.2 tests/music.cjs

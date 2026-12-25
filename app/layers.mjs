@@ -5,7 +5,7 @@ import {tc,seconds} from './model.mjs';
 
 const clamp=(x,l,h)=>Math.max(l,Math.min(h,x));
 const matches=(f,t)=>t.kind==='audio'?f.kind==='audio':f.kind!=='audio';
-export function createTracks({$,esc,icon,modal,closeDialog,tip,fail,get,bin,save,guard,apply,lock,seek}){
+export function createTracks({$,esc,icon,modal,closeDialog,tip,fail,get,bin,save,guard,apply,lock,seek,editMaster}){
  const heads=$('trackHeads'),panel=$('clipMenu'),lane=$('lane'),view=$('scroll'),more=$('extraRows');
  const number=i=>numberOf(get().src.mix,i);
  const copy=()=>copyMix(get().src.mix);
@@ -160,7 +160,7 @@ export function createTracks({$,esc,icon,modal,closeDialog,tip,fail,get,bin,save
      if(!guard())return;
      const m=copy();m.tracks[i].clips.splice(j,1);apply(m);
    }]);
-   if(base)items.push(['bin','pad','打开素材箱',()=>bin().toggle(true)]);
+   if(base)items.push(['trimMaster','edit','裁剪本幕',()=>editMaster(+base.dataset.index)],['cutMaster','close','剪掉整幕并合拢',()=>editMaster(+base.dataset.index,true)],['bin','pad','打开素材箱',()=>bin().toggle(true)]);
    menu(e,(c.file||c.visual).name+' · '+tc(c.a,src.fps),items);
  });
  function trackMenu(e,i,button){
