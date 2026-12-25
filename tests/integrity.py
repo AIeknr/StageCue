@@ -25,7 +25,7 @@ def check_mach(file,cpu):
     step=1<<power
     for j in range(pages):
         assert sha(mach[j*step:min(limit,(j+1)*step)])==cd[start+j*hlen:start+(j+1)*hlen],file
-    if file.name=='Xdd ProMax':
+    if file.name=='StageCue':
         bundle=file.parent.parent
         info=(bundle/'Info.plist').read_bytes()
         cr=(bundle/'_CodeSignature/CodeResources').read_bytes()
@@ -34,7 +34,7 @@ def check_mach(file,cpu):
             assert sha(b)==cd[start-hlen*j:start-hlen*(j-1)]
     return sha(cd)[:20]
 def check_mac(folder,cpu):
-    base=folder/'Xdd ProMax.app'/'Contents'
+    base=folder/'StageCue.app'/'Contents'
     signed={}
     for f in base.rglob('*'):
         if f.is_symlink():
@@ -57,8 +57,10 @@ def check_mac(folder,cpu):
                 assert signed[file.resolve()]==record['cdhash'],file
             count+=1
     meta=plistlib.loads((base/'Info.plist').read_bytes())
-    assert meta['CFBundleShortVersionString']=='2.7.0'
-    for k in ['CFBundleDisplayName','CFBundleExecutable','CFBundleName']:assert meta[k]=='Xdd ProMax',meta[k]
+    assert meta['CFBundleShortVersionString']=='2.7.1'
+    assert meta['CFBundleExecutable']=='StageCue'
+    assert meta['NSHumanReadableCopyright']=='Copyright (c) 2026 AIeknr'
+    for k in ['CFBundleDisplayName','CFBundleName']:assert meta[k]=='响当当ProMax',meta[k]
     assert meta['CFBundleIdentifier']=='studio.stagecue.desktop'
     asar=base/'Resources'/'app.asar'
     b=asar.read_bytes()
@@ -67,18 +69,23 @@ def check_mac(folder,cpu):
     print(folder.name,'OK',len(signed),'Mach-O executables and libraries,',count,'bundle records')
     return sha(b)
 def check_win(folder):
-    with (folder/'Xdd ProMax.exe').open('rb') as file:
+    with (folder/'StageCue.exe').open('rb') as file:
         b=file.read(4096)
         assert b[:2]==b'MZ'
         pe=struct.unpack_from('<I',b,60)[0]
         assert b[pe:pe+6]==b'PE\0\0\x64\x86'
+    with (folder/'StageCue.exe').open('rb') as stream:
+        import mmap
+        with mmap.mmap(stream.fileno(),0,access=mmap.ACCESS_READ) as data:
+            for name in ['响当当ProMax','StageCue.exe','2.7.1','Copyright (c) 2026 AIeknr']:
+                assert data.find(name.encode('utf-16le'))>=0,name
     for f in ['ffmpeg.dll','resources.pak','chrome_100_percent.pak','icudtl.dat','locales/zh-CN.pak','resources/app.asar.unpacked/assets/Christmas.mp4']:
         assert (folder/f).stat().st_size>1000
     print(folder.name,'OK PE32+ x86-64')
     return sha((folder/'resources'/'app.asar').read_bytes())
 if __name__=='__main__':
     d=Path(sys.argv[1] if len(sys.argv)>1 else 'dist')
-    common=check_win(d/'Xdd ProMax-win32-x64')
+    common=check_win(d/'StageCue-win32-x64')
     for arch,cpu in [('arm64',0x100000c),('x64',0x1000007)]:
-        assert check_mac(d/('Xdd ProMax-darwin-'+arch),cpu)==common
+        assert check_mac(d/('StageCue-darwin-'+arch),cpu)==common
     print('Identical packaged application archive',common.hex())

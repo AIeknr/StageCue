@@ -32,7 +32,7 @@ async function test(){
  await until('!!document.querySelector("#rootPath").textContent');
  await dims(1440,875);
  await shot('welcome');
- dialog.showOpenDialog=async(_,o)=>({canceled:false,filePaths:[o.properties.includes('openDirectory')?root:o.title.includes('标记')?path.join(__dirname,'../docs/Xdd ProMax-Markers.csv'):path.join(__dirname,'../app/assets/Christmas.mp4')]});
+ dialog.showOpenDialog=async(_,o)=>({canceled:false,filePaths:[o.properties.includes('openDirectory')?root:o.title.includes('标记')?path.join(__dirname,'../docs/StageCue-Markers.csv'):path.join(__dirname,'../app/assets/Christmas.mp4')]});
  await click('#homeNew');await click('#newRoot');await run('document.querySelector("#newName").value="排练场一"');await shot('new');await click('#ok');
  await until('!!document.querySelector("#pick-video")');
  const file=path.join(root,'排练场一','排练场一.stagecue');assert(JSON.parse(fs.readFileSync(file)).empty);

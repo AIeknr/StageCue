@@ -190,7 +190,7 @@ function exportTravel(){
  const inUse=[...new Set([...allFiles(media),...effects,...music.items()].filter(Boolean).map(f=>f.identity||f.key))];
  const extras=bin.items().filter(f=>!inUse.includes(f.identity||f.key));
  modal('打包演出工程',`<div class="exportIntro"><b>${esc(title)}</b><p>${scenes.length} 幕　·　${inUse.length} 份源文件　·　${effects.filter(Boolean).length} 个外部音效　·　${music.items().length} 首伴奏</p>
-  <p>复制完整源文件，保留缩略图、场次、台词、音效和伴奏列表，并逐个校验。请把生成的整个文件夹带到播放电脑，用 Xdd ProMax 打开其中的工程。</p>
+  <p>复制完整源文件，保留缩略图、场次、台词、音效和伴奏列表，并逐个校验。请把生成的整个文件夹带到播放电脑，用 响当当ProMax 打开其中的工程。</p>
   <label class="optional"><input type="checkbox" id="withUnused" ${extras.length?'':'disabled'}>同时携带素材箱中另外 ${extras.length} 份文件</label>
   <small>打包时会收齐各轨道素材。原工程与本机快捷键不变。</small></div>
   <div id="travelStatus" hidden><p id="travelPhase">准备复制…</p><progress max="100" value="0" id="travelPercent"></progress><button id="travelStop">停止打包</button></div>`,async()=>{
@@ -268,7 +268,7 @@ function screens(s){
  $('devices').innerHTML=s.items.length?s.items.map((d,i)=>`<option value="${esc(d.id)}">${esc(d.label)} · ${d.bounds.width}×${d.bounds.height}</option>`).join(''):'<option value="">未连接扩展屏</option>';
  if(showID)$('devices').value=showID;else if(s.items.some(x=>x.id===prev))$('devices').value=prev;
  $('devices').disabled=!!showID;
- if(prior&&!showID){if(!s.standby)overlay=outCanvas=null;blackout=cueBlack=false;tip('已撤下 Xdd ProMax 输出窗口。')}
+ if(prior&&!showID){if(!s.standby)overlay=outCanvas=null;blackout=cueBlack=false;tip('已撤下 响当当ProMax 输出窗口。')}
  $('power').classList.toggle('on',!!showID);
  $('power').title=showID?'关闭投影，交还下层画面':'接管选定的扩展屏';
  if(media){controls();if(!isEdit()){monitors();tick()}}
@@ -284,7 +284,7 @@ async function power(){
     const reuse=await host.arm(id,!!(outCanvas&&overlay&&!overlay.closed));
     if(!reuse)overlay=window.open('about:blank','StageCueOutput');
     if(!overlay)throw Error('无法建立大屏窗口。');
-    const doc=overlay.document;doc.title='Xdd ProMax 投影';doc.documentElement.style.cssText='background:#000;overflow:hidden;cursor:none';
+    const doc=overlay.document;doc.title='响当当ProMax 投影';doc.documentElement.style.cssText='background:#000;overflow:hidden;cursor:none';
     doc.body.style.cssText='margin:0;background:#000;overflow:hidden';
     if(!reuse)outCanvas=doc.createElement('canvas');
     outCanvas.style.cssText='display:block;width:100vw;height:100vh;object-fit:contain;background:#000';
@@ -1066,7 +1066,7 @@ function menu(code){
  ({travel:exportTravel,check:checkTravel,keys:keys.open,save,saveAs:()=>save(true),export:exportMarks,rename,power})[code]?.();
 }
 function help(){
- modal('Xdd ProMax　现场操作 · 2.7.0',`<p><strong>剪辑</strong>　拖动画面或左侧场次可同步排序。拖动两端裁剪，拖动时间尺或波形预览。右键可剪掉整幕。双击左上角标志返回工程目录。</p><p><strong>后台</strong>　在演出文件里选择后台运行。托盘或菜单栏可以重新打开窗口、撤下投影或退出。</p><p><strong>导入</strong>　单个素材和文件夹选「基础素材」，同名音频自动与画面配对。长视频或整场音轨选「解析成品」，先试听切点，可勾选相邻片段合并，确认后载入。</p>
+ modal('响当当ProMax　现场操作 · 2.7.1',`<p><strong>剪辑</strong>　拖动画面或左侧场次可同步排序。拖动两端裁剪，拖动时间尺或波形预览。右键可剪掉整幕。双击左上角标志返回工程目录。右键素材箱中的素材可单独删除，磁盘文件会保留。</p><p><strong>后台</strong>　默认关闭窗口后仍继续播放和投影。可在 Windows 托盘或 Mac 菜单栏恢复窗口、取消“关闭窗口时留在后台”，或选择“退出响当当ProMax”。</p><p><strong>导入</strong>　单个素材和文件夹选「基础素材」，同名音频自动与画面配对。长视频或整场音轨选「解析成品」，先试听切点，可勾选相邻片段合并，确认后载入。</p>
  <p><strong>布局</strong>　点右上布局，拖面板到另一面板边缘自动吸附，拖到中心互换。拉动分隔线调尺寸。编辑和演出分别记忆布局。</p>
  <p><strong>时间线</strong>　按住 ⌘ / Ctrl 或 ⌥ / Alt 滚轮缩放，普通滚轮平移。点击倍数适配全片。右上齿轮可切换按键方案。素材箱可以定位、拖入和管理未添加文件。</p>
  <p><strong>轨道</strong>　点左侧“添加轨道”选择视频或音频。轨道头的 M 静音，S 独奏，眼睛显示或隐藏画面。点击轨号可移除轨道，点击 ＋ 在指针位置加入文件。右击片段分离或静音。多轨时滚轮上下滚动，Shift 加滚轮横向平移。</p>

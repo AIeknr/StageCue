@@ -44,10 +44,33 @@ async function test(){
  assert.equal(await run('document.querySelector(".cleanupList").textContent'),'sample.jpg');
  const assetCopy=storedDoc().media.bin.find(r=>r.kind==='image').file;
  await shot('cleanup');await click('#cancel');assert.equal(storedDoc().media.bin.length,3);
- await click('#binClean');await click('#ok');await stored();
- assert(fs.existsSync(path.join(asset,'sample.jpg'))&&fs.existsSync(path.resolve(root,assetCopy.path)));
+ // Right-click operates on one stable file even with a filtered list.
+ const rightClick=async selector=>{
+   await context(selector);
+   await until('!!document.querySelector("#clipMenu [data-action=deleteBin]")');
+   assert.equal(await run('document.querySelector("[data-action=deleteBin]").textContent'),'删除素材');
+ };
+ await rightClick('.binCard:has([data-music])');await click('[data-action=deleteBin]');
+ assert.match(await run('document.querySelector(".binUsage").textContent'),/伴奏列表/);
+ assert.equal(await run('!!document.querySelector("#cancel")'),false);
+ await click('#ok');
+ await rightClick('.binCard:first-child');await click('[data-action=deleteBin]');
+ assert.match(await run('document.querySelector(".binUsage").textContent'),/主轨/);
+ await click('#ok');
+ await set('#binSearch','sample.jpg');
+ await rightClick('.binCard');await shot('delete-menu');await click('[data-action=deleteBin]');
+ assert.equal(await run('document.querySelector(".binSingleDelete").textContent'),'sample.jpg');
+ await shot('delete-confirm');await click('#cancel');assert.equal(storedDoc().media.bin.length,3);
+ await rightClick('.binCard');await click('[data-action=deleteBin]');await click('#ok');await stored();
+ assert.equal(await run('document.querySelectorAll(".binCard").length'),0);
+ await set('#binSearch','');
  assert.equal(storedDoc().media.bin.length,2);assert.equal(storedDoc().media.music.tracks.length,1);
- await click('#binClose');log('cleanup preserves music, project copies and originals');
+ assert(fs.existsSync(path.join(asset,'sample.jpg'))&&fs.existsSync(path.resolve(root,assetCopy.path)));
+ log('right click, filtered selection, cancel, used music and master, confirmed removal and copies OK');
+ await click('#binFiles');await until('document.querySelectorAll(".binCard").length===3');await stored();
+ await click('#binClean');await click('#ok');await stored();
+ assert.equal(storedDoc().media.bin.length,2);assert.equal(storedDoc().media.music.tracks.length,1);
+ await click('#binClose');log('reimport and bulk cleanup preserve music, project copies and originals');
  await run(`(()=>{
   const rows=document.querySelectorAll('.scene'),dataTransfer=new DataTransfer();
   for(const [i,type] of [[2,'dragstart'],[0,'dragover'],[0,'drop'],[2,'dragend']])
@@ -84,7 +107,38 @@ async function test(){
  assert.equal(catalog.recent[0].preview?.image,preview);
  await click('[data-recent]');await until('document.getElementById("lobby").hidden&&document.querySelector("#desk").dataset.mode==="show"');
  assert.equal(await run('document.querySelector(".scene strong").textContent'),'天使报信');
- assert.deepEqual(errors,[]);log('logo confirmation, thumbnail cached, save and reopen PASS');app.exit(0);
+ await click('#modeEdit');await click('#binToggle');
+ await until('document.querySelectorAll(".binCard").length===2');
+ assert(!await run('document.querySelector("#mediaRows").textContent.includes("sample.jpg")'));
+ log('logo confirmation, thumbnail cached, save and reopen OK');
+ // Exercise new unused video and audio files, then protect an overlay and a sound effect.
+ const samples=[['独立预告.mp4','Christmas.mp4'],['幕间声.wav','Christmas.wav'],['侧幕.jpg','sample.jpg'],['返场.mp3','effects.mp3']];
+ const originals=path.join(root,'临时素材');fs.mkdirSync(originals);
+ for(const [dest,origin] of samples)fs.copyFileSync(path.join(asset,origin),path.join(originals,dest));
+ dialog.showOpenDialog=async()=>({canceled:false,filePaths:samples.map(([name])=>path.join(originals,name))});
+ await click('#binFiles');await until('document.querySelectorAll(".binCard").length===6');await stored();
+ const single=async name=>{
+   await set('#binSearch',name);await until('document.querySelectorAll(".binCard").length===1');
+   assert.equal(await run('document.querySelector(".binMeta b").textContent'),name);
+ };
+ for(const [name] of samples.slice(0,2)){
+   const copy=storedDoc().media.bin.find(x=>x.file.name===name).file;
+   await single(name);await rightClick('.binCard');await click('[data-action=deleteBin]');
+   assert.equal(await run('document.querySelector(".binSingleDelete").textContent'),name);
+   await click('#ok');await stored();
+   assert(fs.existsSync(path.join(originals,name))&&fs.existsSync(path.resolve(root,copy.path)));
+   assert(!storedDoc().media.bin.some(x=>x.file.name===name));
+ }
+ await single('侧幕.jpg');await rightClick('.binCard');await click('[data-action=toNew]');
+ await until('!!document.querySelector(".layerClip")');await stored();
+ await rightClick('.binCard');await click('[data-action=deleteBin]');
+ assert.match(await run('document.querySelector(".binUsage").textContent'),/附加轨道/);await click('#ok');
+ await single('返场.mp3');await click('[data-fxset]');await click('[data-place="0"]');await stored();
+ await rightClick('.binCard');await click('[data-action=deleteBin]');
+ assert.match(await run('document.querySelector(".binUsage").textContent'),/临时音效 1/);await click('#ok');
+ assert.equal(storedDoc().media.bin.length,4);
+ await click('#binClose');await wait(750);
+ assert.deepEqual(errors,[]);log('deleted audio and video, retained original and project copies, protected layers and effects PASS');app.exit(0);
 }
 app.once('browser-window-created',(_,win)=>{
  w=win;

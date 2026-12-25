@@ -5,7 +5,7 @@ const {pipeline}=require('node:stream/promises');
 const {Transform}=require('node:stream');
 function clean(n){
  const s=Array.from(n.normalize('NFC').replace(/[\\/:*?"<>|\x00-\x1f]/g,'_')).slice(0,45).join('').replace(/[. ]+$/,'');
- return !s||/^(con|prn|aux|nul|lpt\d|com\d)(\.|$)/i.test(s)?'Xdd ProMax':s;
+ return !s||/^(con|prn|aux|nul|lpt\d|com\d)(\.|$)/i.test(s)?'响当当ProMax':s;
 }
 async function digest(file,signal){
  const h=createHash('sha256');
@@ -48,10 +48,10 @@ async function exportFolder({parent,doc,format,entries,progress,signal}){
   }
   await fsp.writeFile(path.join(scratch,name+'.stagecue'),JSON.stringify(data));
   await fsp.writeFile(path.join(scratch,'SHA256SUMS.txt'),items.map(({r})=>r.sha256+'  '+r.relative).join('\n')+'\n');
-  await fsp.writeFile(path.join(scratch,'README.txt'),'\uFEFF将整个文件夹复制到演出电脑。使用 Xdd ProMax，打开同目录 .stagecue 工程。请保留 Media 目录结构，开演前重新选择扩展屏并确认音频设备。\r\n');
+  await fsp.writeFile(path.join(scratch,'README.txt'),'\uFEFF将整个文件夹复制到演出电脑。使用 响当当ProMax，打开同目录 .stagecue 工程。请保留 Media 目录结构，开演前重新选择扩展屏并确认音频设备。\r\n');
   signal.throwIfAborted();
-  let dest=path.join(parent,name+' - Xdd ProMax');
-  for(let i=2;fs.existsSync(dest);i++)dest=path.join(parent,name+' - Xdd ProMax ('+i+')');
+  let dest=path.join(parent,name+' - 响当当ProMax');
+  for(let i=2;fs.existsSync(dest);i++)dest=path.join(parent,name+' - 响当当ProMax ('+i+')');
   await fsp.rename(scratch,dest);
   return {file:path.join(dest,name+'.stagecue'),folder:dest,count:items.length,total};
  }catch(e){await fsp.rm(scratch,{recursive:true,force:true}).catch(()=>{});if(signal.aborted)return null;throw e}

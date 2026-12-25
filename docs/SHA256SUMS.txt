@@ -1,3 +1,3 @@
-b840084d5c6cec9bfc74707947312d24d59dfdcd0c96db2e747b338726fd9984  Xdd-ProMax-2.7.0-Windows-x64.zip
-75016a564a676d85b87ed881263a4120023b70bd47723cb33d9c3a7d7a7911fa  Xdd-ProMax-2.7.0-macOS-AppleSilicon.zip
-5c6a62be9fddb39430301f4452058f8a3f97db6e6de00b486beeaaa62a96e25b  Xdd-ProMax-2.7.0-macOS-Intel.zip
+8c14cc0958ba0922f997a072595fff89a5f7685629056e344df09ae7c9645b9d  StageCue-2.7.1-Windows-x64.zip
+97c619b62b5174a8018fad9748f13d86d186cdc1fbcf00eb4bc5e3ec4449073a  StageCue-2.7.1-macOS-AppleSilicon.zip
+3c33c75c0afae96bd751d93c2f8ac138940b372d4080369e460149a9f4b8a656  StageCue-2.7.1-macOS-Intel.zip

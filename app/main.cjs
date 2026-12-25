@@ -4,11 +4,11 @@ const path=require('node:path'),fs=require('node:fs'),fsp=fs.promises,{randomUUI
 const isMac=process.platform==='darwin';
 const productName=require('./package.json').productName;
 app.setName(productName);
-// Preserve the deployed profile path on upgraded machines. Never move or overwrite an existing profile.
+// Reuse an existing profile in place so the catalog and local preferences stay together.
 if(app.isPackaged){
- const previous=['StageCue','响当当ProMax'].map(x=>path.join(app.getPath('appData'),x))
-   .find(f=>fs.statSync(f,{throwIfNoEntry:false})?.isDirectory());
- if(previous&&!fs.existsSync(path.join(app.getPath('userData'),'projects-v21.json'))){
+ const current=app.getPath('userData');
+ const previous=require('./profile.cjs')(current,app.getPath('appData'));
+ if(previous!==current){
    app.setPath('userData',previous);
    app.setPath('sessionData',previous);
  }
@@ -293,7 +293,7 @@ handle('save',async doc=>{
  return project;
 });
 function formatProject(doc,ref){
- const data={version:2,editor:'2.7.0',name:doc.name,media:{video:ref(doc.video),audio:ref(doc.audio),effects:doc.effects.map(ref),fxPrefs:doc.fxPrefs},scenes:doc.scenes,wave:doc.wave};
+ const data={version:2,editor:'2.7.1',name:doc.name,media:{video:ref(doc.video),audio:ref(doc.audio),effects:doc.effects.map(ref),fxPrefs:doc.fxPrefs},scenes:doc.scenes,wave:doc.wave};
  if(doc.mix)data.media.mix={hidden:!!doc.mix.hidden,solo:!!doc.mix.solo,mute:!!doc.mix.mute,silent:doc.mix.silent,tracks:doc.mix.tracks.map(t=>({
    kind:t.kind,solo:!!t.solo,hidden:t.hidden,mute:t.mute,clips:t.clips.map(c=>({a:c.a,duration:c.duration,offset:c.offset,mute:c.mute,sourceDuration:c.sourceDuration,kind:entries.get(c.key)?.kind,file:ref(c.key)}))
  }))};

@@ -1,20 +1,37 @@
-# Xdd ProMax
+# 响当当ProMax · StageCue
 
-Xdd ProMax（响当当ProMax，原 StageCue）是面向话剧排练和现场演出的离线播控软件。导入一段剪好的视频，标出每一幕的起止位置。演出时按空格切幕，画面到停点自动定格，独立伴奏可以跨幕继续播放。
+响当当ProMax 是面向话剧排练和现场演出的离线播控软件。导入视频，标出每一幕的起止位置。演出时按空格切幕，画面到停点自动定格，独立伴奏可以跨幕继续播放。英文项目名 StageCue 取自舞台上的出场和切换提示。
 
-**当前版本 v2.7.0**　[发布说明](https://github.com/AIeknr/StageCue/releases/tag/v2.7.0) · [操作指南](docs/Xdd%20ProMax-Guide.txt) · [六幕标记模板](docs/Xdd%20ProMax-Markers.csv) · [版本更新记录](#版本更新记录) · [MITNC-1.0](LICENSE)
+**源码版本 v2.7.1**　[中文指南](docs/StageCue-Guide.txt) · [六幕标记模板](docs/StageCue-Markers.csv) · [版本记录](#版本更新记录) · [公开发布页](https://github.com/AIeknr/StageCue/releases) · [MITNC-1.0](LICENSE)
 
-## 下载与安装
+## 安装与退出
 
-| 电脑 | 下载 v2.7.0 | 解压后运行 |
+| 系统 | v2.7.1 程序包 | 解压后运行 |
 | --- | --- | --- |
-| Windows 10 / 11，64 位 | [Windows x64](https://github.com/AIeknr/StageCue/releases/download/v2.7.0/Xdd-ProMax-2.7.0-Windows-x64.zip) | 保留整个文件夹，双击 `Xdd ProMax.exe` |
-| macOS 13 及以上，M 系列芯片 | [Mac 版 · Apple Silicon](https://github.com/AIeknr/StageCue/releases/download/v2.7.0/Xdd-ProMax-2.7.0-macOS-AppleSilicon.zip) | 将 `Xdd ProMax.app` 拖入“应用程序” |
-| macOS 13 及以上，Intel 处理器 | [Mac 版 · Intel](https://github.com/AIeknr/StageCue/releases/download/v2.7.0/Xdd-ProMax-2.7.0-macOS-Intel.zip) | 将 `Xdd ProMax.app` 拖入“应用程序” |
+| Windows 10 / 11，64 位 | `StageCue-2.7.1-Windows-x64.zip` | 保留整个文件夹，打开 `StageCue.exe` |
+| macOS 13 及以上，M 系列芯片 | `StageCue-2.7.1-macOS-AppleSilicon.zip` | 将 `StageCue.app` 拖入“应用程序” |
+| macOS 13 及以上，Intel 芯片 | `StageCue-2.7.1-macOS-Intel.zip` | 将 `StageCue.app` 拖入“应用程序” |
+
+关闭主窗口时，**播放和投影默认继续**。在 Windows 通知区域单击图标能恢复窗口，右键可打开菜单。Mac 用户可在菜单栏选择“显示 响当当ProMax”。
+
+- 要彻底退出，在图标菜单中选择“退出 响当当ProMax”。若正在投影或有未保存内容，请按提示确认。
+- 要恢复关闭即退出的行为，在菜单中取消“关闭窗口时留在后台”。软件会保存这个选择。取消勾选后仍能用“演出文件 → 后台运行”临时隐藏窗口。
+- 托盘不可用时，关闭主窗口会正常退出。后台功能不会开启系统登录自启。
 
 可用 [SHA-256 校验清单](docs/SHA256SUMS.txt) 核对下载文件。升级前请备份 `.stagecue` 工程，编辑机和演出机建议使用同一版本。Windows 程序未做发布者签名，Mac 应用使用本地临时签名，未经 Apple 公证。正式演出前，请在现场电脑上复验托盘操作、双屏切换和音频输出。
 
 ## 版本更新记录
+
+### 2.7.1 · 2026-12-25
+
+- 在素材箱右键视频、图片或音频，选择“删除素材”，核对文件名后确认。已使用的素材会列出引用位置。删除素材箱记录不会删除磁盘原件或工程中的素材副本。
+- 窗口标题、菜单、主页和系统产品名称恢复为“响当当ProMax”。编译产物、下载包和指南使用 StageCue 文件名。
+- 默认开启“关闭窗口时留在后台”。从 v2.7.0 升级后，这个选项默认勾选。取消勾选后，软件会记住选择。
+- 兼容旧版工程目录，优先使用当前已有的最近工程记录。无需移动或重命名 `.stagecue` 工程。
+
+![右键删除一项素材](docs/StageCue-Delete.png)
+![工程目录](docs/StageCue-Home.png)
+![编辑与裁剪](docs/StageCue-Editor.png)
 
 ### 2.7.0 · 2026-12-25
 
@@ -25,9 +42,6 @@ Xdd ProMax（响当当ProMax，原 StageCue）是面向话剧排练和现场演�
 - 拖动两端或输入时间码裁剪。右键“剪掉整幕并合拢”会缩短时间线，原有“移除”只去掉标记。均支持撤销与重做。
 - 从“演出文件”选择“后台运行”。可在托盘或 Mac 菜单栏选择关闭窗口后留在后台、恢复主窗口、撤下投影或退出。
 - 项目采用 [MITNC-1.0](LICENSE)，参照 [the-shop/mitnc](https://github.com/the-shop/mitnc)。随附的第三方组件保留原有许可。
-
-![工程目录](docs/Xdd-ProMax-Home.png)
-![编辑与裁剪](docs/Xdd-ProMax-Editor.png)
 
 ### 2.6.0 · 2026-12-24
 
@@ -131,15 +145,16 @@ npm run build:mac-intel
 node tests/asar.mjs
 ```
 
-打包脚本只构建应用目录。本次发布的 Mac 包在打包完成后使用 apple-codesign 0.29.0 对内外层可执行文件做 ad hoc 签名，两个架构分别执行。要使用 Developer ID 签名并公证，需另行配置开发者身份。
+构建脚本会自动放好程序、指南、模板和许可证。Mac 程序在打包完成后使用 apple-codesign 0.29.0 对内外层可执行文件做 ad hoc 签名，两个架构分别执行。要使用 Developer ID 签名并公证，需另行配置开发者身份。
 
 ```sh
-rcodesign sign "dist/Xdd ProMax-darwin-arm64/Xdd ProMax.app"
-rcodesign sign "dist/Xdd ProMax-darwin-x64/Xdd ProMax.app"
+rcodesign sign "dist/StageCue-darwin-arm64/StageCue.app"
+rcodesign sign "dist/StageCue-darwin-x64/StageCue.app"
 python3 tests/integrity.py dist
+npm run archive
 ```
 
-打包脚本会将仓库根目录的 MITNC-1.0 许可证复制到应用旁边，文件名为 `Xdd-ProMax-LICENSE.txt`。归档前将操作指南、标记模板和 `app/vendor/Mediabunny-LICENSE` 放在同一目录，并将 `native/headers/LICENSE` 复制为 `Node-API-Headers-LICENSE`。保留 Electron 原有许可。macOS 归档需保留执行权限和框架符号链接，例如使用 ditto，或在应用所在目录运行 zip -r -y。Windows 整个输出目录一起归档。
+在三种应用目录均已构建并对 Mac 包签名后，使用 Python 3.11 或更高版本执行归档。默认输出至 `dist/archives`，也可用 `npm run archive -- /path/to/output` 指定目的地。归档脚本保留符号链接和执行权限，检查压缩包、应用代码与各方许可，生成 SHA-256 清单并同步到 docs。项目许可证为 `StageCue-LICENSE.txt`，Electron、Chromium、Node-API Headers 和 Mediabunny 保留各自许可。
 
 ## 代码结构
 
@@ -154,7 +169,7 @@ python3 tests/integrity.py dist
 - `app/assembly.mjs` 负责配对、序列组装、追加、分幕和合并。`app/review.mjs` 提供分析复核、试播和撤销。应用复用原片时间区间，合并不会重编码。
 - `app/media.mjs` 通过 Mediabunny 和 WebCodecs 解码。以 Web Audio 时间为播放基准，限制每个缓冲块的起止时间，逐帧更新画布并预载下一幕。长音轨以 10 毫秒区间累加能量，长视频逐帧或每秒 5 次采样，比较 32 × 18 的画面差异和直方图，排除短闪光。混排序列按需打开媒体并回收闲置解码器。
 - `app/timeline.mjs` 根据可见区异步抽帧并绘制波形。宽范围读取峰值概览，放大后在当前范围从音源生成正负极值。`app/keys.mjs` 负责分方案键位与冲突检查，`app/marker.mjs` 为分析页和编辑页提供相同的场次窗口。
-- `app/bin.mjs` 负责素材箱、文件拖放和使用位置，`app/travel.cjs` 处理目录打包、相对路径、重名处理、校验与取消。版本 2.3 新增场次 cover、片段 offset、media.bin 与 media.fxPrefs。项目结构保留 version 2，另存 editor 版本号。含场次伴奏与多轨剪辑的工程建议用 2.7.0 打开。
+- `app/bin.mjs` 负责素材箱、文件拖放和使用位置，`app/travel.cjs` 处理目录打包、相对路径、重名处理、校验与取消。版本 2.3 新增场次 cover、片段 offset、media.bin 与 media.fxPrefs。项目结构保留 version 2，另存 editor 版本号。含场次伴奏与多轨剪辑的工程建议用 2.7.1 打开。
 - `app/music.mjs` 以单独的 Deck 和增益节点播放伴奏，接入总音量。`media.music` 保存曲目引用、时长、音量和播放方式。`app/scrub.mjs` 为拖动预览合并待解码的位置，`app/time-lock.mjs` 在确认时间字段后重新锁定。
 - `app/model.mjs` 处理换景边界、声音区间、时间码、标记导入导出与范围校验。每幕使用左闭右开的时间区间。
 - `app/clip-editor.mjs` 和 `app/splice.mjs` 负责拖动重排、裁剪与整幕移除。场次顺序与时间线同步变化，原始素材不变。
@@ -164,7 +179,11 @@ python3 tests/integrity.py dist
 
 ## 回归检查
 
-`tests/v27.mjs` 覆盖重排、剪辑、跨幕音轨、逆序旧工程和托盘控制逻辑。`tests/editor.cjs` 在 Electron 窗口中验证素材清理、列表和画面拖动、裁剪、撤销、工程首页与缓存。系统托盘的原生交互仍需在 Windows 和 macOS 分别核对。
+`tests/v271.mjs` 验证默认后台、持久化开关、托盘失效、恢复和显式退出，另检查新旧用户目录的选择。`tests/background.cjs` 使用 Linux Electron 窗口、模拟托盘和虚拟副屏，关闭主窗口后对比投影画面和播放时间码，随后恢复主窗口、撤下投影并退出。
+
+在 Linux 的测试环境可运行 `npx --yes electron@45.8.2 tests/background.cjs`。测试不依赖物理副屏，不能代替系统托盘实机测试。
+
+`tests/v27.mjs` 覆盖重排、剪辑、跨幕音轨、逆序旧工程和托盘控制逻辑。`tests/editor.cjs` 在 Electron 窗口中验证素材右键删除、使用位置保护、素材清理、列表和画面拖动、裁剪、撤销、工程首页与缓存。系统托盘的原生交互仍需在 Windows 和 macOS 分别核对。
 
 ```sh
 npm test

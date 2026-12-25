@@ -108,7 +108,8 @@ export function createTracks({$,esc,icon,modal,closeDialog,tip,fail,get,bin,save
    finally{lock(false);if($('extractProgress'))closeDialog()}
  }
  function binMenu(e,f){
-   if(!get().edit)return;
+   const remove=['deleteBin','trash','删除素材',()=>bin().remove(f)];
+   if(!get().edit)return menu(e,f.name,[remove]);
    const items=[];
    if(f.kind==='video')items.push(['separate','sound','分离音频到素材箱',()=>separate({file:f,offset:0},-1,-1,true)]);
    const {src}=get(),spans=src.parts||[{a:0,b:src.duration,visual:src.video,audio:src.audio}];
@@ -134,6 +135,7 @@ export function createTracks({$,esc,icon,modal,closeDialog,tip,fail,get,bin,save
      addClips(m,i,[f],at,state.src.duration);
      if(apply(m,'structure',at))reveal(i);
    }]);
+   items.push(remove);
    menu(e,f.name,items);
  }
  lane.addEventListener('contextmenu',e=>{

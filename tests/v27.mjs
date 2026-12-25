@@ -67,8 +67,9 @@ test('tray toggles hiding, restore, release projection and explicit quit with a 
  try{
   Object.defineProperty(process,'platform',{value:'win32'});
   const win={hide(){open=false},show(){open=true},focus(){},isDestroyed:()=>false,isMinimized:()=>false,close(){closed=!ctrl.hide()}};
-  const ctrl=createRequire(import.meta.url)('../app/tray.cjs')({app,Tray,Menu:{buildFromTemplate:v=>v},nativeImage:{createFromPath:()=>({isEmpty:()=>false,resize:()=>1})},name:'Xdd ProMax',win,handle:(k,f)=>handlers[k]=f,active:()=>active,withdraw:()=>{active=false}});
-  assert(!ctrl.hide());handlers.background();assert(!open&&active);tray.emit('click');assert(open);
+  const ctrl=createRequire(import.meta.url)('../app/tray.cjs')({app,Tray,Menu:{buildFromTemplate:v=>v},nativeImage:{createFromPath:()=>({isEmpty:()=>false,resize:()=>1})},name:'响当当ProMax',win,handle:(k,f)=>handlers[k]=f,active:()=>active,withdraw:()=>{active=false}});
+  assert(items[2].checked);assert(ctrl.hide());assert(!open&&active);tray.emit('click');assert(open);
+  items[2].click({checked:false});assert(!ctrl.hide());handlers.background();assert(!open&&active);tray.emit('click');assert(open);
   items[2].click({checked:true});assert(ctrl.hide());assert(!open&&active);items[4].click();assert(!active);items[5].click();assert(closed);
  }finally{Object.defineProperty(process,'platform',saved);fs.rmSync(dir,{recursive:true,force:true})}
 });

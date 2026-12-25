@@ -35,3 +35,9 @@
 #lobby .projectTile .forget:hover{color:#ffc981}
 @media(max-width:980px){#recentList:has(.projectTile){grid-template-columns:repeat(3,minmax(0,1fr))}}
 @container(width<1260px){#desk[data-mode=edit] .editTools button{padding-inline:5px}#desk[data-mode=edit] .editTools{gap:3px}}
+
+#clipMenu button[data-action="deleteBin"]{color:#ffaaa5;border-top:1px solid #ffffff16;border-radius:0 0 5px 5px;margin-top:4px}
+#clipMenu button[data-action="deleteBin"] i{color:inherit}
+#clipMenu button[data-action="deleteBin"]:hover{background:#482d33}
+#tips .binFilename{overflow-wrap:anywhere}
+#tips:has(.binSingleDelete) #ok{background:#ffada5;color:#351313}

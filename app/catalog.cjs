@@ -54,13 +54,13 @@ module.exports=function catalog(handle,getWindow,write){
    try{await fs.access(file)}catch{throw Error('找不到这个工程，可能已移动。请用「打开工程」重新定位。')}
    return file;
   }
-  const result=await dialog.showOpenDialog(getWindow(),{title:'打开演出',defaultPath:dir,properties:['openFile'],filters:[{name:'Xdd ProMax 演出',extensions:['stagecue','stagecue2']}]});
+  const result=await dialog.showOpenDialog(getWindow(),{title:'打开演出',defaultPath:dir,properties:['openFile'],filters:[{name:'响当当ProMax 演出',extensions:['stagecue','stagecue2']}]});
   return result.canceled?null:result.filePaths[0];
  }
  async function destination(token,name){
   await init();
   if(token&&files.has(token))return files.get(token);
-  const r=await dialog.showSaveDialog(getWindow(),{title:'保存演出副本',defaultPath:path.join(dir,name+'.stagecue'),filters:[{name:'Xdd ProMax 演出',extensions:['stagecue']}]});
+  const r=await dialog.showSaveDialog(getWindow(),{title:'保存演出副本',defaultPath:path.join(dir,name+'.stagecue'),filters:[{name:'响当当ProMax 演出',extensions:['stagecue']}]});
   if(r.canceled)return null;
   if(!/\.stagecue2?$/i.test(r.filePath))throw Error('请将工程保存为 .stagecue 文件。');
   return r.filePath;

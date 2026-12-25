@@ -70,7 +70,7 @@ test('portable folder disambiguates same names and deduplicates sources, no host
  assert.notEqual(first.folder,second.folder);assert.equal(first.count,2);assert.equal(first.total,6);
  const text=await fs.readFile(first.file,'utf8');assert(!text.includes(opts.parent));
  const {items}=JSON.parse(text).media;assert.deepEqual(items[0],items[2]);assert.notEqual(items[0].path,items[1].path);
- assert.equal(clean('CON.txt'),'Xdd ProMax');assert.equal(clean('a/b:c?. '),'a_b_c_');
+ assert.equal(clean('CON.txt'),'响当当ProMax');assert.equal(clean('a/b:c?. '),'a_b_c_');
  assert.deepEqual(await verifyFolder(first.file,opts.progress,opts.signal),{bad:[],count:2});
 });
 

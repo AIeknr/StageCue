@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {extractFile} from '@electron/asar';
 const root=process.argv[2]||'dist';
-for(const rel of ['Xdd ProMax-win32-x64/resources','Xdd ProMax-darwin-arm64/Xdd ProMax.app/Contents/Resources','Xdd ProMax-darwin-x64/Xdd ProMax.app/Contents/Resources']){
+for(const rel of ['StageCue-win32-x64/resources','StageCue-darwin-arm64/StageCue.app/Contents/Resources','StageCue-darwin-x64/StageCue.app/Contents/Resources']){
  const dir=path.join(root,rel),archive=path.join(dir,'app.asar');
  const entries=fs.readdirSync('app',{recursive:true}).filter(f=>fs.statSync(path.join('app',f)).isFile());
  for(const f of entries){

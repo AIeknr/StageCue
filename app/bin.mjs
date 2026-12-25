@@ -63,7 +63,7 @@ export function makeBin({$,modal,esc,icon,tip,fail,get,dirty,select,install,assi
      return `<div class="binCard" draggable="true" data-key="${f.key}" title="${esc(f.name)}">
       <div class="binPic">${icon(f.kind==='audio'?'sound':f.kind==='image'?'monitor':'video')}</div>
       <div class="binMeta"><b>${esc(f.name)}</b><small>${label[f.kind]} <span class="binLen"></span></small></div>
-      <div class="binOps"><button data-find class="${row?'usedTag':'unusedTag'}" ${row?'':'disabled'}>${tag}</button><button data-use title="加入时间线">${icon('add')}</button>${f.kind==='audio'?'<button data-music title="添加到伴奏列表">'+icon('music')+'</button><button data-fxset title="设为临时音效">'+icon('pad')+'</button>':''}${!row?'<button data-delete title="从素材箱移除，原文件保留">'+icon('close')+'</button>':''}</div>
+      <div class="binOps"><button data-find class="${row?'usedTag':'unusedTag'}" ${row?'':'disabled'}>${tag}</button><button data-use title="加入时间线">${icon('add')}</button>${f.kind==='audio'?'<button data-music title="添加到伴奏列表">'+icon('music')+'</button><button data-fxset title="设为临时音效">'+icon('pad')+'</button>':''}${!row?'<button data-delete title="删除素材，保留磁盘文件">'+icon('close')+'</button>':''}</div>
       <div class="binLoc" hidden>${songs.length?'<span>伴奏 '+songs.map(i=>fmt(i+1)).join('、')+'</span>':''}${ids.map(i=>'<button data-where="'+i+'" title="'+esc(get().cues[i].name)+'">第 '+fmt(i+1)+' 幕</button>').join('')}${fx.length?'<span>临时音效 '+fx.map(i=>i+1).join('、')+'</span>':''}</div>
       <div class="binFx" hidden>${[0,1,2,3].map(i=>'<button data-place="'+i+'" title="替换音效 '+(i+1)+'">音效 '+(i+1)+'</button>').join('')}</div>
      </div>`;
@@ -89,22 +89,44 @@ export function makeBin({$,modal,esc,icon,tip,fail,get,dirty,select,install,assi
  function locate(i){toggle(false);select(i)}
  $('binToggle').onclick=()=>toggle();$('binClose').onclick=()=>toggle(false);
  $('binSearch').oninput=refresh;$('binFilter').onchange=refresh;
- $('binClean').onclick=()=>{
-   if(working||!protect())return;
-   const refs=used(),pending=files.filter(f=>!refs.has(key(f)));
-   if(!pending.length)return tip('没有未使用的素材。');
+ function showUsage(file,row){
+   const locations=[];
+   if(row.master)locations.push('主轨');
+   if(row.layers?.size)locations.push('附加轨道 '+[...row.layers].join('、'));
+   if(row.cue.size)locations.push('第 '+[...row.cue].sort((a,b)=>a-b).map(i=>fmt(i+1)).join('、')+' 幕');
+   if(row.music.length)locations.push('伴奏列表第 '+row.music.map(i=>fmt(i+1)).join('、')+' 首');
+   if(row.fx.length)locations.push('临时音效 '+row.fx.map(i=>i+1).join('、'));
+   modal('素材正在使用',`<p class="binFilename"><strong>${esc(file.name)}</strong></p>
+     <p>请先解除以下位置的引用，再从素材箱删除。</p>
+     <ul class="cleanupList binUsage">${locations.map(v=>'<li>'+esc(v)+'</li>').join('')}</ul>`);
+ }
+ function remove(file=null){
+   if(working)return tip('正在读取素材，请稍候。');
    const original=get().src;
-   modal('清理未使用素材',`<p>将从整个素材箱移除以下 ${pending.length} 项。时间线、附加轨道、临时音效和伴奏引用的文件都会保留。</p>
-   <ul class="cleanupList">${pending.map(f=>'<li>'+esc(f.name)+'</li>').join('')}</ul>
-   <p>仅移除工程引用，不删除原文件或工程目录中的副本。</p>`,()=>{
-     if(working||original!==get().src||!protect())return false;
+   if(!original||!open||!$('veil').hidden||!protect())return;
+   if(file&&!files.includes(file))return tip('素材已变更，请重新选择。');
+   const refs=used();
+   if(file&&refs.has(key(file)))return showUsage(file,refs.get(key(file)));
+   const pending=file?[file]:files.filter(f=>!refs.has(key(f)));
+   if(!pending.length)return tip('没有未使用的素材。');
+   const intro=file?'确定从当前工程的素材箱删除这项素材吗？':
+     '将从整个素材箱移除以下 '+pending.length+' 项。时间线、附加轨道、临时音效和伴奏引用的文件都会保留。';
+   modal(file?'删除素材':'清理未使用素材',`<p>${intro}</p>
+   <ul class="cleanupList${file?' binSingleDelete':''}">${pending.map(f=>'<li>'+esc(f.name)+'</li>').join('')}</ul>
+   <p>只移除素材箱中的记录，原文件和工程 Media 目录中的副本都会保留。</p>`,()=>{
+     if(original!==get().src||!open)return;
+     if(working||!protect())return false;
+     // Recheck live references after confirmation, even when a search filter hides other entries.
      const live=used(),drop=new Set(pending.filter(f=>files.includes(f)&&!live.has(key(f))));
+     if(!drop.size){tip('素材已变更或正在使用，未删除。');refresh();return}
      files=files.filter(f=>!drop.has(f));
+     if(drop.has(picked))picked=null;
      for(const item of drop)cover.delete(key(item));
-     if(drop.size)dirty();
-     refresh();tip('已从素材箱移除 '+drop.size+' 项，磁盘文件已保留。');
-   },'移除 '+pending.length+' 项');
- };
+     dirty();refresh();
+     tip(file?'已从素材箱删除“'+file.name+'”。':'已从素材箱移除 '+drop.size+' 项，磁盘文件已保留。');
+   },file?'删除素材':'移除 '+pending.length+' 项');
+ }
+ $('binClean').onclick=()=>remove();
  $('binFiles').onclick=()=>collect(()=>host.collect('files'),'bin');
  $('binFolder').onclick=()=>collect(()=>host.collect('directory'),'bin');
  $('mediaRows').onclick=e=>{
@@ -118,7 +140,7 @@ export function makeBin({$,modal,esc,icon,tip,fail,get,dirty,select,install,assi
    else if(b.hasAttribute('data-fxset'))fx.hidden=!fx.hidden;
    else if(b.hasAttribute('data-place'))assign(+b.dataset.place,[f]);
    else if(b.hasAttribute('data-music'))toMusic(f);
-   else if(b.hasAttribute('data-delete')){if(!used().has(key(f))){files=files.filter(x=>x!==f);dirty();refresh()}}
+   else if(b.hasAttribute('data-delete'))remove(f);
    else if(b.hasAttribute('data-use'))place([f]);
  };
  $('mediaRows').oncontextmenu=e=>{
@@ -216,5 +238,5 @@ export function makeBin({$,modal,esc,icon,tip,fail,get,dirty,select,install,assi
    collect(()=>host.dropped(dropped),target,point);
   }
  });
- return {toggle,refresh,add,collect,describe,updated:dirty,items:()=>files,used,opened:()=>open,init(list){cover.clear();files=[];add(list);$('binSearch').value='';$('binFilter').value='all';toggle(false)}};
+ return {toggle,refresh,add,collect,describe,remove,updated:dirty,items:()=>files,used,opened:()=>open,init(list){cover.clear();files=[];add(list);$('binSearch').value='';$('binFilter').value='all';toggle(false)}};
 }
